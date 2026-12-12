@@ -15,6 +15,7 @@ README.md
 src/antichat/ui/chat/ChatScreen.tsx
 src/antichat/ui/chat/EmptyState.tsx
 src/antichat/ui/chat/thread/AssistantMessage.tsx
+src/antichat/ui/chat/TopBar.tsx
 src/antichat/ui/models/ManageModelsScreen.tsx
 src/antichat/ui/models/ModelMenu.tsx
 src/antichat/ui/settings/SettingsScreen.tsx

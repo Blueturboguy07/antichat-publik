@@ -11,6 +11,8 @@ const CLOUD_PREFIX = 'publik:';
 const LOCAL = 'publik:local';
 const MODEL_PREFIX = 'model:';
 const THINK = 'think';
+/** The chat TopBar's Instant/Think section. */
+const EFFORT = 'effort';
 
 interface MenuState {
   title: string;
@@ -45,20 +47,41 @@ export function withCloud(state: MenuState, cloud: PublikCloud): MenuState {
     return {...state, onSelect};
   }
   const selected = cloud.active ? cloud.selected : null;
-  const phone = state.items
-    .filter(item => item.id.startsWith(MODEL_PREFIX))
-    .map(item => (selected ? {...item, checked: false} : item));
-  const rest = state.items.filter(
-    item =>
-      !item.id.startsWith(MODEL_PREFIX) && !(selected && item.id === THINK),
-  );
+  const isPhone = (item: MenuItem) => item.id.startsWith(MODEL_PREFIX);
+  const uncheck = (item: MenuItem): MenuItem =>
+    selected && isPhone(item) ? {...item, checked: false} : item;
+  // The phone's models are top-level items (ModelMenu) or one inline section
+  // (the chat's TopBar); thinking is the phone model's, so it goes while a
+  // cloud model answers.
+  const kept = state.items
+    .filter(item => !(selected && (item.id === THINK || item.id === EFFORT)))
+    .map(item =>
+      item.children
+        ? {...item, children: item.children.map(uncheck)}
+        : uncheck(item),
+    );
+  const hasPhone = (item: MenuItem) =>
+    isPhone(item) || (item.children ?? []).some(isPhone);
   const listed = cloud.models.slice(0, MENU_CLOUD_MAX);
   if (selected && !listed.some(model => model.id === selected.id)) {
     listed.push(selected);
   }
-  const items: MenuItem[] = [
-    ...(phone.length > 0
-      ? phone
+  const section: MenuItem = {
+    id: 'publik',
+    title: 'publik cloud',
+    inline: true,
+    children: listed.map(model => ({
+      id: `${CLOUD_PREFIX}${model.id}`,
+      title: model.name,
+      subtitle: 'Runs in publik’s cloud',
+      checked: selected?.id === model.id,
+      disabled: cloud.isLocked(model.id),
+    })),
+  };
+  const lastPhone = kept.reduce((at, item, i) => (hasPhone(item) ? i : at), -1);
+  const items: MenuItem[] =
+    lastPhone >= 0
+      ? [...kept.slice(0, lastPhone + 1), section, ...kept.slice(lastPhone + 1)]
       : [
           {
             id: LOCAL,
@@ -66,21 +89,9 @@ export function withCloud(state: MenuState, cloud: PublikCloud): MenuState {
             icon: 'phone' as const,
             checked: !selected,
           },
-        ]),
-    {
-      id: 'publik',
-      title: 'publik cloud',
-      inline: true,
-      children: listed.map(model => ({
-        id: `${CLOUD_PREFIX}${model.id}`,
-        title: model.name,
-        subtitle: 'Runs in publik’s cloud',
-        checked: selected?.id === model.id,
-        disabled: cloud.isLocked(model.id),
-      })),
-    },
-    ...rest,
-  ];
+          section,
+          ...kept,
+        ];
   return {title: selected ? selected.name : state.title, items, onSelect};
 }
 

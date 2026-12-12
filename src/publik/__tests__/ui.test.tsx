@@ -141,6 +141,74 @@ describe('model menu', () => {
     mockCloud.key = 'pk_test';
   });
 
+  // The chat's TopBar: Instant/Think and the phone's models are inline sections.
+  const topBar = {
+    title: 'Smart',
+    items: [
+      {
+        id: 'effort',
+        title: 'Effort',
+        inline: true,
+        children: [
+          {id: 'effort:fast', title: 'Instant', checked: true},
+          {id: 'effort:think', title: 'Think'},
+        ],
+      },
+      {
+        id: 'mode',
+        title: '',
+        inline: true,
+        children: [{id: 'unrestricted', title: 'Unrestricted'}],
+      },
+      {id: 'manage', title: 'Manage models'},
+    ],
+    onSelect: jest.fn(),
+  };
+
+  it('adds the cloud models to the chat’s top bar menu', () => {
+    const menu = withCloud(topBar, mockCloud as any);
+    expect(menu.items.map(i => i.id)).toEqual([
+      'publik:local',
+      'publik',
+      'effort',
+      'mode',
+      'manage',
+    ]);
+    expect(menu.items[0].checked).toBe(true);
+    menu.onSelect('effort:think');
+    expect(topBar.onSelect).toHaveBeenCalledWith('effort:think');
+  });
+
+  it('names the top bar after the cloud model and drops Think', () => {
+    mockCloud.selectedId = 'publik-fast';
+    const withModels = {
+      ...topBar,
+      items: [
+        topBar.items[0],
+        {
+          id: 'models',
+          title: 'Models',
+          inline: true,
+          children: [
+            {id: 'model:smart', title: 'Smart', checked: true},
+            {id: 'model:fast', title: 'Fast'},
+          ],
+        },
+        ...topBar.items.slice(1),
+      ],
+    };
+    const menu = withCloud(withModels, mockCloud as any);
+    expect(menu.title).toBe('publik Fast');
+    expect(menu.items.map(i => i.id)).toEqual([
+      'models',
+      'publik',
+      'mode',
+      'manage',
+    ]);
+    expect(menu.items[0].children?.every(i => !i.checked)).toBe(true);
+    expect(menu.items[1].children?.[0].checked).toBe(true);
+  });
+
   it('follows the phone’s model in a private chat', () => {
     mockCloud.selectedId = 'publik-fast';
     mockCloud.isPrivate = true;

@@ -1,3 +1,4 @@
+import {usePublikMenu} from '../../../publik'; // publik edition
 import {ChatMenuButton} from '../chatmenu';
 import React from 'react';
 import {View} from 'react-native';
@@ -88,12 +89,11 @@ export function TopBar({
   );
   const active = installed.find(item => item.id === activeModelId);
   const thinking = canThink && effort === 'think';
-  const label = thinking
+  const phoneLabel = thinking
     ? t('model.think')
     : active
       ? plain(active.id)
       : undefined;
-  const name = label ? `${t('app.name')} ${label}` : t('app.name');
 
   const items: MenuItem[] = [];
   if (canThink) {
@@ -167,6 +167,14 @@ export function TopBar({
     }
   };
 
+  // publik edition: the cloud models join the menu, and the one in use names the bar.
+  const menu = usePublikMenu({
+    title: phoneLabel ?? '',
+    items,
+    onSelect: onMenu,
+  });
+  const label = menu.title || undefined;
+  const name = label ? `${t('app.name')} ${label}` : t('app.name');
   const title = conversation?.title;
 
   return (
@@ -178,7 +186,10 @@ export function TopBar({
         accessibilityLabel={t('shell.openDrawer')}
         onPress={onOpenDrawer}
       />
-      <ContextMenu items={items} onSelect={onMenu} style={styles.menu}>
+      <ContextMenu
+        items={menu.items}
+        onSelect={menu.onSelect}
+        style={styles.menu}>
         <PressableScale
           testID="model-menu"
           accessibilityRole="button"
