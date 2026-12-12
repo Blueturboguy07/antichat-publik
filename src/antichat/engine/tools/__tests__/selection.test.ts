@@ -194,6 +194,16 @@ describe('selectTools', () => {
 describe('tool caps', () => {
   afterEach(() => setToolCaps(null));
 
+  it('give a server model room for a connected app', () => {
+    // A cloud model named like nothing in the table, behind a small window
+    // setting: the phone caps would leave ~900 schema tokens and 4 steps.
+    const caps = toolCapsFor('Gemini 3.8 Flash', 'generic', 4096, true);
+    expect(caps).toMatchObject({maxTools: 12, maxSteps: 8});
+    expect(caps.schemaTokens).toBeGreaterThanOrEqual(6000);
+    expect(caps.resultChars).toBeGreaterThanOrEqual(8000);
+    expect(toolCapsFor('Gemini 3.8 Flash', 'generic', 4096).maxTools).toBe(4);
+  });
+
   it('are data, matched on the model name', () => {
     expect(
       toolCapsFor('gemma-4-E2B-it-qat-UD-Q4_K_XL', 'gemma4', 8192).maxTools,

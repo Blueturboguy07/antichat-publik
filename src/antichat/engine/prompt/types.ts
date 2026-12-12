@@ -63,6 +63,8 @@ export interface RuntimeInfo {
   nCtx: number;
   family: ModelFamily;
   modelName?: string;
+  /** A model on a server (remote binding), not on this phone: big window, room for many tools. */
+  remote?: boolean;
   deviceClass: DeviceClass;
   tokenCounter: TokenCounter;
   /** Engine for side generations (summaries). Absent in pure unit tests. */

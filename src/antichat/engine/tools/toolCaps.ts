@@ -74,6 +74,23 @@ export const DEFAULT_CAPS: ToolCaps = {
   softWithhold: true,
 };
 
+/**
+ * A model on a server (OpenAI-compatible remote, a cloud model): the phone
+ * caps are for small local models. A connected app's execute tool alone has a
+ * schema of several hundred tokens, and mail or calendar results are long.
+ */
+export const REMOTE_CAPS: ToolCaps = {
+  maxTools: 12,
+  schemaTokens: 6000,
+  resultChars: 8000,
+  maxSteps: 8,
+  parallelCalls: 4,
+  directSearch: true,
+  toolSearch: true,
+  citeRule: false,
+  softWithhold: true,
+};
+
 export const DEFAULT_TOOL_CAP_RULES: ToolCapRule[] = [
   {
     match: 'qwen[-_ ]?3(\\.\\d)?[-_ ]?0\\.[5-9]b',
@@ -160,7 +177,11 @@ export function toolCapsFor(
   modelName: string | undefined,
   family: ModelFamily = 'generic',
   nCtx?: number,
+  remote = false,
 ): ToolCaps {
+  if (remote) {
+    return {...REMOTE_CAPS};
+  }
   const label = (modelName ?? '').toLowerCase();
   let caps: ToolCaps = {...DEFAULT_CAPS, ...FAMILY_FALLBACK[family]};
   for (const rule of rules) {

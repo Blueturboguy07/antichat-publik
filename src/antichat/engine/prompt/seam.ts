@@ -131,6 +131,7 @@ export function resolveSeamRuntime(extras: SeamExtras = {}) {
     nCtx,
     family,
     modelName: model?.name,
+    remote: !context && modelStore.activeRemoteBinding !== undefined,
     deviceClass: environment.deviceClass?.() ?? ('B' as DeviceClass),
     tokenCounter,
     engine: extras.engine,

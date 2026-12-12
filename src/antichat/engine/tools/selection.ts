@@ -476,7 +476,12 @@ export function createToolSelectionProvider(
     const {runtime, session} = context;
     // An offline chat behaves as if the phone had no connection.
     const online = (options.online ?? isOnline)() && !session.offline;
-    const caps = toolCapsFor(runtime.modelName, runtime.family, runtime.nCtx);
+    const caps = toolCapsFor(
+      runtime.modelName,
+      runtime.family,
+      runtime.nCtx,
+      runtime.remote,
+    );
     // A chip switched on before the chat had an id sits in the shared slot.
     // The chat being started got its id with its first message: it keeps
     // its Location switch.
@@ -646,6 +651,9 @@ export function createToolSelectionProvider(
           ...LOOP_POLICY[context.runtime.deviceClass],
           maxSteps: caps.maxSteps,
           maxCallsPerStep: caps.parallelCalls,
+          // A server model's calls cost the phone nothing: a connected app
+          // takes a search, its schema and the action itself.
+          ...(context.runtime.remote ? {maxCalls: 12, maxSimilarCalls: 3} : {}),
         }),
       };
       const toolContext = {
