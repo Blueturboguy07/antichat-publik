@@ -26,6 +26,10 @@ jest.mock('../../store', () => {
     addUserSelectedModel(serverId: string, remoteModelId: string) {
       this.userSelectedModels.push({serverId, remoteModelId});
     },
+    updateServer(id: string, updates: any) {
+      Object.assign(servers.find(s => s.id === id) ?? {}, updates);
+      return true;
+    },
     removeServer(id: string) {
       servers.splice(
         servers.findIndex(s => s.id === id),
@@ -194,6 +198,8 @@ describe('PublikCloud', () => {
     expect(modelStore.engine).toBeInstanceOf(PublikEngine);
     expect(modelStore.context).toBeUndefined();
     const serverId = serverStore.servers[0].id;
+    // A cloud model plans with a big window, not a phone model's.
+    expect(serverStore.servers[0].contextLength).toBe(128_000);
     expect(modelStore.activeModelId).toBe(`${serverId}/publik-fast`);
     expect(modelStore.activeRemoteBinding).toMatchObject({
       remoteModelId: 'publik-fast',

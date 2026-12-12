@@ -137,6 +137,13 @@ export interface CloudHooks {
   onOfflineFallback: () => void;
 }
 
+/**
+ * The window AntiChat plans for with a publik cloud model: every model publik
+ * offers takes at least 128k tokens, so long chats keep their history instead
+ * of being summarised at a phone model's size.
+ */
+export const CLOUD_CONTEXT = 128_000;
+
 export class PublikCloud {
   key: string | null = null;
   models: CloudModel[] = DEFAULT_CLOUD_MODELS;
@@ -342,14 +349,18 @@ export class PublikCloud {
 
   private serverId(): string {
     const existing = serverStore.servers.find(s => s.url === DEFAULT_BASE_URL);
-    return (
-      existing?.id ??
-      serverStore.addServer({
-        name: SERVER_NAME,
-        url: DEFAULT_BASE_URL,
-        serverType: 'OpenAI',
-      })
-    );
+    if (existing) {
+      if (existing.contextLength !== CLOUD_CONTEXT) {
+        serverStore.updateServer(existing.id, {contextLength: CLOUD_CONTEXT});
+      }
+      return existing.id;
+    }
+    return serverStore.addServer({
+      name: SERVER_NAME,
+      url: DEFAULT_BASE_URL,
+      serverType: 'OpenAI',
+      contextLength: CLOUD_CONTEXT,
+    });
   }
 
   private makeEngine(id: string): PublikEngine {

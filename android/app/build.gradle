@@ -96,8 +96,8 @@ android {
         applicationId "ai.antichat.app.publik" // publik edition: installs beside AntiChat
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 12
-        versionName "1.0.2"
+        versionCode 13
+        versionName "1.0.3"
         ndk {
             abiFilters "arm64-v8a", "x86_64"
         }
