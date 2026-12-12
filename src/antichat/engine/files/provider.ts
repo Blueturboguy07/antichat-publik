@@ -120,7 +120,11 @@ export function createFilesProvider(
     }
 
     const {runtime} = context;
-    const budget = fileBudgetFor(runtime.deviceClass, runtime.nCtx);
+    // A server model reads files on the server: the phone's class does not limit them.
+    const budget = fileBudgetFor(
+      runtime.remote ? 'D' : runtime.deviceClass,
+      runtime.nCtx,
+    );
     // An estimate on purpose: tokenising whole files on every send is slow,
     // and context fitting (order 900) has the last word on what fits.
     const perToken = familyProfile(runtime.family).charsPerToken;

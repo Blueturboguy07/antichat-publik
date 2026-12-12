@@ -25,10 +25,10 @@ import {haptics} from '../primitives';
 import {settingsStore} from '../settings/store';
 import {ExtrasScreen} from './ExtrasScreen';
 import {notifyAssistantReady} from './notifications';
-import {PickScreen} from './PickScreen';
 import {setupQueue} from './setupQueue';
 import {WaitScreen} from './WaitScreen';
 import {WelcomeScreen} from './WelcomeScreen';
+import {PublikStartScreen} from '../../../publik'; // publik edition
 
 /**
  * Wraps the app. A new install sees the welcome screen once; "Get started"
@@ -160,10 +160,14 @@ export const FirstRunGate = observer(function Gate({
               onStart={() => setStep('pick')}
             />
           ) : step === 'pick' ? (
-            <PickScreen
+            // publik edition: publik cloud now, or this phone's model.
+            <PublikStartScreen
               model={pick}
               name={pick?.name}
-              offline={!online}
+              onCloud={() => {
+                prefs.set({started: true, holdDownload: true});
+                setStep('done');
+              }}
               onDownload={() => setStep('extras')}
               onOther={() => {
                 // The store's first Download (or Use) picks the model and

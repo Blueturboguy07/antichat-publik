@@ -560,6 +560,16 @@ export function createToolSelectionProvider(
       // a personal fact must not go to a search service.
       verdict = {decision: 'none', reason: 'stable_task'};
     }
+    if (
+      runtime.remote &&
+      verdict.decision === 'force' &&
+      verdict.reason !== 'chip' &&
+      verdict.reason !== 'explicit'
+    ) {
+      // A server model knows when it needs the web: it keeps the search tool
+      // and decides, instead of a search run before it sees the question.
+      verdict = {...verdict, decision: 'auto'};
+    }
     const turnId = `${session.id ?? 'chat'}:${Date.now().toString(36)}:${turnCounter++}`;
     const wantsWeb = verdict.decision === 'force';
     const made: Plan = {

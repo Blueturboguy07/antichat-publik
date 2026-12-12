@@ -76,7 +76,7 @@ const URL =
 
 /** The user asks in so many words for a web search. */
 const EXPLICIT =
-  /\b(?:search (?:the )?(?:web|internet|online)|search (?:for|up)|look (?:it |this |that )?up|google (?:it|this|that|for)?|check online|find (?:me )?(?:the )?latest|such(?:e)? (?:im (?:internet|netz|web)|nach)|im internet (?:nach)?such|busca(?:r)? en (?:internet|la web)|cherche(?:r)? sur (?:internet|le web)|zoek (?:op|online)|pesquis[ae]r? na (?:internet|web))\b/i;
+  /\b(?:search (?:the )?(?:web|internet|online)|search (?:for|up)|look (?:it |this |that )?up|google (?:it|this|that|for)\b|google (?!(?:drive|docs?|sheets?|slides?|calendar|mail|maps|photos|meet|keep|forms|cloud|play|chrome|tasks|contacts|analytics|ads|account|home|pixel)\b)\w+|check online|find (?:me )?(?:the )?latest|such(?:e)? (?:im (?:internet|netz|web)|nach)|im internet (?:nach)?such|busca(?:r)? en (?:internet|la web)|cherche(?:r)? sur (?:internet|le web)|zoek (?:op|online)|pesquis[ae]r? na (?:internet|web))\b/i;
 
 /** Greetings, thanks, acknowledgements, farewells: nothing to look up. */
 const CONVERSATIONAL =
@@ -103,7 +103,7 @@ const STABLE_TASKS: RegExp[] = [
 
 /** The question is about the user's own data, which lives in other tools. */
 const PERSONAL =
-  /\b(?:my|mein(?:e[mnrs]?)?|mis?|mon|ma|mes|mijn|meus?|minhas?)\s+(?:\w+\s+){0,2}(?:calendar|schedule|agenda|appointments?|meetings?|events?|e-?mails?|mails?|inbox|mailbox|messages?|contacts?|notes?|reminders?|files?|documents?|photos?|tasks?|to-?dos?|bookings?|reservations?|orders?|flights?|kalender|termine?|postfach|nachrichten|notizen|calendario|correo|citas?|courriels?|rendez-vous|notities|afspraak)\b|\b(?:am i|do i have|have i got|did i (?:get|receive))\b.{0,60}\b(?:free|busy|meeting|appointment|anything|something|events?|mails?|emails?)\b|\b[\w.+-]+@[\w-]+\.[\w.-]+\b/i;
+  /\b(?:my|mein(?:e[mnrs]?)?|mis?|mon|ma|mes|mijn|meus?|minhas?)\s+(?:\w+\s+){0,2}(?:calendar|schedule|agenda|appointments?|meetings?|events?|e-?mails?|mails?|inbox|mailbox|messages?|contacts?|notes?|reminders?|files?|folders?|documents?|docs?|drive|spreadsheets?|sheets?|slides?|photos?|tasks?|to-?dos?|bookings?|reservations?|orders?|flights?|kalender|termine?|postfach|nachrichten|notizen|calendario|correo|citas?|courriels?|rendez-vous|notities|afspraak)\b|\b(?:am i|do i have|have i got|did i (?:get|receive))\b.{0,60}\b(?:free|busy|meeting|appointment|anything|something|events?|mails?|emails?)\b|\b[\w.+-]+@[\w-]+\.[\w.-]+\b/i;
 
 const YEAR = /(?<!\d)(?:19|20)\d{2}(?!\d)/g;
 

@@ -18,6 +18,7 @@ src/antichat/ui/chat/thread/AssistantMessage.tsx
 src/antichat/ui/chat/TopBar.tsx
 src/antichat/ui/models/ManageModelsScreen.tsx
 src/antichat/ui/models/ModelMenu.tsx
+src/antichat/ui/onboarding/FirstRunGate.tsx
 src/antichat/ui/settings/SettingsScreen.tsx
 src/publik/__tests__/cloud.test.ts
 src/publik/__tests__/copy.test.ts
@@ -37,3 +38,4 @@ src/publik/publik.ts
 src/publik/PublikGate.tsx
 src/publik/PublikSettingsGroup.tsx
 src/publik/PublikSignIn.tsx
+src/publik/PublikStartScreen.tsx

@@ -37,6 +37,7 @@ jest.mock('../cloud', () => ({
 }));
 
 import {CloudModelsSection} from '../CloudModelsSection';
+import {PublikStartScreen, START_MODEL} from '../PublikStartScreen';
 import {GateView} from '../PublikGate';
 import {PublikErrorExtra, publikErrorMessage} from '../chatUi';
 import {publikErrorText} from '../engine';
@@ -235,5 +236,62 @@ describe('publik errors in the chat', () => {
     expect(publikErrorMessage(other)).toBeNull();
     render(<PublikErrorExtra error={other} />);
     expect(screen.queryByTestId('publik-error-extra')).toBeNull();
+  });
+});
+
+describe('first run start screen', () => {
+  const model = {
+    id: 'fake-small',
+    displayName: 'Smart',
+    downloadBytes: 2.3e9,
+    fit: 'great',
+  } as any;
+
+  it('starts on publik cloud without a download', () => {
+    const onCloud = jest.fn();
+    const onDownload = jest.fn();
+    render(
+      <PublikStartScreen
+        model={model}
+        name="Smart"
+        onCloud={onCloud}
+        onDownload={onDownload}
+        onOther={() => {}}
+      />,
+    );
+    fireEvent.press(screen.getByText('Start with publik cloud'));
+    expect(mockCloud.select).toHaveBeenCalledWith(START_MODEL);
+    expect(onCloud).toHaveBeenCalledTimes(1);
+    expect(onDownload).not.toHaveBeenCalled();
+  });
+
+  it('still offers the model for this phone', () => {
+    const onDownload = jest.fn();
+    render(
+      <PublikStartScreen
+        model={model}
+        name="Smart"
+        onCloud={() => {}}
+        onDownload={onDownload}
+        onOther={() => {}}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('pick-download'));
+    expect(onDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the publik key before the cloud can start', () => {
+    mockCloud.key = null;
+    render(
+      <PublikStartScreen
+        model={model}
+        onCloud={() => {}}
+        onDownload={() => {}}
+        onOther={() => {}}
+      />,
+    );
+    fireEvent.press(screen.getByText('Start with publik cloud'));
+    expect(mockCloud.select).not.toHaveBeenCalledWith(START_MODEL);
+    mockCloud.key = 'pk_test';
   });
 });

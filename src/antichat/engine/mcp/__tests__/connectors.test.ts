@@ -491,6 +491,24 @@ describe('ConnectorsStore', () => {
     expect(store.connectedSlugs).toEqual(['gmail']);
   });
 
+  it('closes the sheet itself once connected (Android stays on "Taking you back")', async () => {
+    const state = {connected: false, calls: [] as any[]};
+    const closeSheet = jest.fn();
+    const {store} = makeStore(relayRoutes(state), {
+      pollTimeoutMs: 60_000,
+      pollIntervalMs: 5,
+      openSheet: () => {
+        // The page finished the sign-in but never jumps back to the app.
+        state.connected = true;
+        return new Promise<never>(() => {});
+      },
+      closeSheet,
+    });
+    await store.refresh();
+    expect(await store.connect('gmail')).toBe(true);
+    expect(closeSheet).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing while offline', async () => {
     const {store, doFetch} = makeStore([], {isOnline: () => false});
     await store.refresh();

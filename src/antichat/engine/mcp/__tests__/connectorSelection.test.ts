@@ -46,7 +46,11 @@ const runtime = {
   now: new Date(2026, 10, 26, 3, 40),
 };
 
-async function setup(connected: boolean, toolkit = 'gmail') {
+async function setup(
+  connected: boolean,
+  toolkit = 'gmail',
+  rt: Record<string, unknown> = runtime,
+) {
   const {store, storage} = makeStore([]);
   if (connected) {
     await storage.setItem(
@@ -76,13 +80,14 @@ async function setup(connected: boolean, toolkit = 'gmail') {
     const prepared = await prepareRequest({
       messages: history.map(content => ({role: 'user' as const, content})),
       session: {id: `${toolkit}-${connected}`},
-      runtime,
+      runtime: rt as typeof runtime,
     });
     const last = prepared.messages[prepared.messages.length - 1];
     return {
       tools: prepared.tools.map(tool => tool.function.name),
       user: String(last.content),
       toolChoice: (prepared.params as any).tool_choice,
+      verdict: (prepared.meta as any).tools?.verdict?.decision as string,
     };
   };
   return {store, ask};
@@ -169,5 +174,27 @@ describe('connector tools reach the request', () => {
   it('says nothing for a message about no app', async () => {
     const {store} = await setup(true);
     expect(connectorHint('What is 2 plus 2?', store)).toBeNull();
+  });
+});
+
+describe('a server model', () => {
+  beforeEach(() => resetChipState());
+  afterAll(() => clearRequestProviders());
+
+  it('decides on the web itself; a phone model gets the search forced', async () => {
+    const question = 'Who won the Formula 1 race last weekend?';
+    const phone = await (await setup(false, 'none-phone')).ask(question);
+    expect(phone.verdict).toBe('force');
+    const cloud = await (
+      await setup(false, 'none-cloud', {
+        ...runtime,
+        modelName: 'publik-balanced',
+        family: 'generic',
+        nCtx: 128000,
+        remote: true,
+      })
+    ).ask(question);
+    expect(cloud.verdict).toBe('auto');
+    expect(cloud.tools).toContain('web_search');
   });
 });

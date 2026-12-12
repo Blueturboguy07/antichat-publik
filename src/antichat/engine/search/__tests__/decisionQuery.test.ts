@@ -30,6 +30,12 @@ describe('search decision', () => {
       'fresh_term',
     ],
     ['look up the latest stable version of React Native', 'force', 'explicit'],
+    // An app named "Google …" is not a request to google something.
+    ['What are the most recent files in my Google Drive?', 'auto', 'personal'],
+    ["What's on my Google Calendar tomorrow?", 'auto', 'personal'],
+    ['Add a row to my Google Sheets budget', 'auto', 'personal'],
+    ['google the opening hours of the Louvre', 'force', 'explicit'],
+    ['can you google it for me', 'force', 'explicit'],
     ['What changed in the 2027 tax brackets?', 'force', 'later_date'],
     ['What is 17 times 23?', 'none', 'stable_task'],
     [

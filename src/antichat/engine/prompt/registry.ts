@@ -145,6 +145,7 @@ function resolveRuntime(input: PrepareRequestInput): RuntimeInfo {
     nCtx: partial.nCtx && partial.nCtx > 0 ? partial.nCtx : DEFAULT_N_CTX,
     family,
     modelName: partial.modelName,
+    remote: partial.remote,
     deviceClass: partial.deviceClass ?? 'B',
     tokenCounter:
       partial.tokenCounter ??

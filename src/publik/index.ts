@@ -4,6 +4,7 @@ export {PublikGate} from './PublikGate';
 export {afterGate} from './install';
 export {publikCloud} from './cloud';
 export {usePublikMenu} from './menu';
+export {PublikStartScreen} from './PublikStartScreen';
 export {CloudModelsSection} from './CloudModelsSection';
 export {PublikSettingsGroup} from './PublikSettingsGroup';
 export {

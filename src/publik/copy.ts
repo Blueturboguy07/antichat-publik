@@ -7,8 +7,10 @@ import shell from '../antichat/locales/en.json';
 import m6 from '../antichat/locales/en.m6.json';
 
 export const PUBLIK_COPY = {
-  footnote: 'Free on this phone. One download of about {{size}} sets it up.',
-  footnoteUnknown: 'Free on this phone. One download sets it up.',
+  footnote:
+    'Free to start: on publik cloud right away, or on this phone with one download of about {{size}}.',
+  footnoteUnknown:
+    'Free to start: on publik cloud right away, or on this phone with one download.',
   stays1:
     'Everything you type and every answer, unless you pick a publik cloud model',
   never1: 'No chats sent to publik, unless you pick a cloud model',

@@ -66,6 +66,12 @@ export interface ConnectorsDeps {
     url: string,
     callbackPrefix: string,
   ): Promise<'returned' | 'cancelled'>;
+  /**
+   * Closes the sign-in sheet once the app sees the new connection. Android's
+   * browser does not follow the page's own jump back into the app, so the
+   * sheet would otherwise stay on "Taking you back".
+   */
+  closeSheet?(): void;
   /** Open a sign-in page and resolve with the redirect the app receives. */
   openAuth(url: string, redirectUri: string): Promise<string>;
   isOnline(): boolean;
@@ -427,6 +433,9 @@ export class ConnectorsStore {
           // A failed check is retried at the next tick.
         }
         if (this.isConnected(toolkit)) {
+          if (!closed) {
+            this.deps.closeSheet?.();
+          }
           return true;
         }
         if (closed) {

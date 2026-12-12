@@ -241,6 +241,13 @@ export function createPlatformDeps(isOnline: () => boolean): ConnectorsDeps {
       }
       return sheet.outcome;
     },
+    closeSheet: () => {
+      try {
+        InAppBrowser.closeAuth();
+      } catch {
+        // No sheet open (the system browser path): nothing to close.
+      }
+    },
     openAuth,
     isOnline,
     clientInfo: {name: 'AntiChat Mobile', version: '0.1.0'},

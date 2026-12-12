@@ -102,7 +102,12 @@ export async function runPostTurn(
   }
 
   // 2. Follow-ups.
-  if (input.followUps !== false && followUpsAllowed(runtime.deviceClass)) {
+  // A server model would bill an extra call for every answer's follow-ups.
+  if (
+    input.followUps !== false &&
+    !runtime.remote &&
+    followUpsAllowed(runtime.deviceClass)
+  ) {
     result.followUps = await generateFollowUps({
       engine,
       family: runtime.family,
