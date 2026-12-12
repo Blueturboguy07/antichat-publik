@@ -130,6 +130,7 @@ function createRemoteModel(params: {
   serverName: string;
   remoteModelId: string;
   modelName: string;
+  contextLength?: number;
 }): Model {
   const emptyChatTemplate = {
     name: '',
@@ -162,7 +163,9 @@ function createRemoteModel(params: {
     serverId: params.serverId,
     serverName: params.serverName,
     remoteModelId: params.remoteModelId,
-  };
+    // Read by the prompt seam's window (resolveSeamRuntime).
+    ...(params.contextLength ? {contextLength: params.contextLength} : {}),
+  } as Model;
 }
 
 const answersSession = (
@@ -2825,6 +2828,7 @@ class ModelStore {
           serverName: server.name,
           remoteModelId: selected.remoteModelId,
           modelName: selected.remoteModelId,
+          contextLength: server.contextLength,
         }),
       );
     }

@@ -6413,6 +6413,29 @@ describe('ModelStore', () => {
       expect(remoteModels[0].serverName).toBe('LM Studio');
     });
 
+    it('carries the context size a hosted server declares', () => {
+      runInAction(() => {
+        serverStore.servers = [
+          {id: 'srv-1', name: 'LM Studio', url: 'http://localhost:1234'},
+          {
+            id: 'srv-2',
+            name: 'Hosted',
+            url: 'https://example.com/v1',
+            contextLength: 128000,
+          },
+        ];
+        serverStore.userSelectedModels = [
+          {serverId: 'srv-1', remoteModelId: 'llama-7b'},
+          {serverId: 'srv-2', remoteModelId: 'big-model'},
+        ];
+      });
+      const [local, hosted] = modelStore.remoteModels as Array<{
+        contextLength?: number;
+      }>;
+      expect(local.contextLength).toBeUndefined();
+      expect(hosted.contextLength).toBe(128000);
+    });
+
     it('returns empty array when no models are user-selected', () => {
       runInAction(() => {
         serverStore.servers = [

@@ -475,6 +475,8 @@ export interface ServerConfig {
   // detectServerType seeds it best-effort; user selection wins. undefined =
   // unknown, on rows written before the field existed.
   serverType?: ServerType;
+  /** Context window of this server's models, when known (a hosted service). Unset: a cautious default. */
+  contextLength?: number;
 }
 
 /**
