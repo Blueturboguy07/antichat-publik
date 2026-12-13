@@ -1,6 +1,6 @@
-/** Where this edition's Android releases are published. */
+/** Where this edition's Android releases are published (Publik edition). */
 export const UPDATE_SOURCE = {
-  repo: 'fjenn/antichat',
-  /** Tags of Android releases, e.g. android-v1.0.6. */
-  tagPrefix: 'android-v',
+  repo: 'fjenn/antichat-publik',
+  /** Tags of the Publik releases, e.g. v1.0.7. */
+  tagPrefix: 'v',
 };

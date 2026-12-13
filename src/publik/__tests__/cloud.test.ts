@@ -26,6 +26,12 @@ jest.mock('../../store', () => {
     addUserSelectedModel(serverId: string, remoteModelId: string) {
       this.userSelectedModels.push({serverId, remoteModelId});
     },
+    removeUserSelectedModel(serverId: string, remoteModelId: string) {
+      this.userSelectedModels = this.userSelectedModels.filter(
+        (m: any) =>
+          !(m.serverId === serverId && m.remoteModelId === remoteModelId),
+      );
+    },
     updateServer(id: string, updates: any) {
       Object.assign(servers.find(s => s.id === id) ?? {}, updates);
       return true;
@@ -212,6 +218,24 @@ describe('PublikCloud', () => {
     expect(modelStore.context).toBe(localContext);
     expect(modelStore.activeModelId).toBe('local-smart');
     expect(modelStore.activeRemoteBinding).toBeUndefined();
+  });
+
+  it('leaves no cloud model active when the phone has none to give back', async () => {
+    runInAction(() => {
+      modelStore.context = undefined;
+      modelStore.engine = undefined;
+      modelStore.activeModelId = undefined;
+    });
+    const cloud = await make();
+    cloud.select('publik-fast');
+    cloud.deselect();
+    // The next message must not go to publik through a keyless engine.
+    expect(modelStore.activeModelId).toBeUndefined();
+    expect(
+      serverStore.userSelectedModels.some(
+        (m: any) => m.serverId === serverStore.servers[0].id,
+      ),
+    ).toBe(false);
   });
 
   it('keeps the cloud model when the phone loads another model', async () => {

@@ -329,6 +329,25 @@ export class PublikCloud {
     try {
       runInAction(() => {
         modelStore.activeRemoteBinding = undefined;
+        // The cloud model must not stay the active model: the next message
+        // would go to publik through a plain engine with no key, although
+        // the user chose the phone.
+        const server = serverStore.servers.find(
+          s => s.url === DEFAULT_BASE_URL,
+        );
+        if (server) {
+          serverStore.userSelectedModels
+            .filter(model => model.serverId === server.id)
+            .forEach(model =>
+              serverStore.removeUserSelectedModel(
+                server.id,
+                model.remoteModelId,
+              ),
+            );
+          if (modelStore.activeModelId?.startsWith(`${server.id}/`)) {
+            modelStore.activeModelId = stash?.activeModelId;
+          }
+        }
         if (stash && this.hooks?.localLoaded()) {
           modelStore.context = stash.context;
           modelStore.engine = stash.engine;
