@@ -662,33 +662,6 @@ describe('UpstreamChat: follow-ups and starters', () => {
   });
 });
 
-describe('liveActivity', () => {
-  const {liveActivity} = require('../chat');
-  const call = (name: string, args: object) => ({
-    id: 'c1',
-    type: 'function',
-    function: {name, arguments: JSON.stringify(args)},
-  });
-  it('names the app a running tool works in', () => {
-    expect(
-      liveActivity([
-        {
-          content: 'On it.',
-          toolCalls: [
-            call('COMPOSIO_MULTI_EXECUTE_TOOL', {
-              tools: [{tool_slug: 'GMAIL_SEND_EMAIL', arguments: {}}],
-            }),
-          ],
-        },
-      ]),
-    ).toEqual({tool: true, label: 'Gmail'});
-    expect(
-      liveActivity([{toolCalls: [call('web_search', {query: 'x'})]}]),
-    ).toEqual({tool: true, label: 'web'});
-    expect(liveActivity([{content: 'Writing'}])).toEqual({tool: false});
-  });
-});
-
 describe('UpstreamChat: models that open their thinking silently', () => {
   it('hides the reasoning live once the model is known to think that way', async () => {
     const upstream = new FakeChatUpstream();

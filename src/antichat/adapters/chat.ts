@@ -37,7 +37,7 @@ import {
   opensThinkSilently,
 } from '../engine/prompt/hygiene';
 import {setChip} from '../engine/tools/chips';
-import type {AgentStep, AgentToolCall, MessageType} from '../../utils/types';
+import type {AgentStep, MessageType} from '../../utils/types';
 
 // ------------------------------------------------------------ upstream seam
 
@@ -1068,7 +1068,7 @@ export class UpstreamChat extends Emitter implements ChatPort {
     live: boolean,
   ): Pick<
     ChatMessageView,
-    'text' | 'status' | 'reasoning' | 'error' | 'modelId' | 'activity'
+    'text' | 'status' | 'reasoning' | 'error' | 'modelId'
   > {
     const metadata = turn.metadata ?? {};
     const raw = stepText(turn.steps);
@@ -1140,59 +1140,8 @@ export class UpstreamChat extends Emitter implements ChatPort {
         : null),
       ...(error ? {error} : null),
       ...(typeof modelId === 'string' ? {modelId} : null),
-      ...(live ? {activity: liveActivity(turn.steps)} : null),
     };
   }
-}
-
-/** `GMAIL_SEND_EMAIL` → `Gmail`; `GOOGLECALENDAR_…` stays one word. */
-function appOfSlug(slug: string): string | undefined {
-  const head = slug.split('_')[0];
-  if (!head || head === 'COMPOSIO') {
-    return undefined;
-  }
-  return head.charAt(0) + head.slice(1).toLowerCase();
-}
-
-function slugOfCall(call: AgentToolCall): string | undefined {
-  try {
-    const args = JSON.parse(call.function.arguments || '{}');
-    const slug =
-      args.tool_slug ??
-      args.tools?.[0]?.tool_slug ??
-      args.toolkit ??
-      args.app ??
-      args.toolkit_slug;
-    return typeof slug === 'string' ? slug.toUpperCase() : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * What a live turn is doing between words, so the answer never looks
- * finished while a tool is still running: `{label}` names the app or tool.
- */
-export function liveActivity(steps: readonly AgentStep[] | undefined): {
-  label?: string;
-  tool: boolean;
-} {
-  const last = steps?.[steps.length - 1];
-  const calls = last?.toolCalls ?? [];
-  if (!last || calls.length === 0) {
-    return {tool: false};
-  }
-  const pending =
-    calls.find(
-      call => !(last.toolOutcomes ?? []).some(o => o.callId === call.id),
-    ) ?? calls[calls.length - 1];
-  const name = pending.function?.name ?? '';
-  if (/search/i.test(name) && !/^COMPOSIO/i.test(name)) {
-    return {tool: true, label: 'web'};
-  }
-  const slug = slugOfCall(pending) ?? name.toUpperCase();
-  const app = appOfSlug(slug);
-  return {tool: true, ...(app ? {label: app} : null)};
 }
 
 function imageUrisOf(input: SendOptions): string[] | undefined {

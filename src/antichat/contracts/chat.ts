@@ -68,11 +68,6 @@ export interface ChatMessageView {
   version?: {index: number; count: number};
   /** The user's rating of an answer. */
   feedback?: MessageFeedback;
-  /**
-   * Live only: the turn is still at work between words. `tool` while a tool
-   * runs; `label` names its app (`web` for a web search).
-   */
-  activity?: {tool: boolean; label?: string};
 }
 
 /** Fine-grained events, so a streaming row can update without diffing. */

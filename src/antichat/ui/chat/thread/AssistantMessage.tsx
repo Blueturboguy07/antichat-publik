@@ -17,6 +17,7 @@ import {ReasoningRow} from './ReasoningRow';
 import {typesetSoon, useScrollPace} from './scrollPace';
 import {PendingDot, PulsingText} from './StatusBits';
 import type {ThreadRow} from './ThreadController';
+import {useRunningTool} from './toolActivity';
 
 export interface AssistantMessageProps {
   row: ThreadRow;
@@ -40,6 +41,7 @@ export const AssistantMessage = memo(function Answer({
   // list is flung, a row that enters shows the bare text in the space the
   // answer took before; the real thing follows when the scroll slows down.
   const pace = useScrollPace();
+  const tool = useRunningTool();
   const [typeset, setTypeset] = useState(live || pace === 'normal');
   useEffect(() => {
     if (pace === 'normal' && !typeset) {
@@ -72,11 +74,14 @@ export const AssistantMessage = memo(function Answer({
   const hasText = !!stream || message.text.length > 0;
   const done = !live && message.status !== 'error';
   const failed = message.status === 'error';
+  const toolLabel = live ? tool : null;
 
   return (
     <View testID="assistant-message" onLayout={onLayout} style={styles.row}>
       {message.reasoning || thinking ? (
         <ReasoningRow message={message} thinking={thinking} />
+      ) : waiting && toolLabel ? (
+        <PulsingText>{toolLabel}</PulsingText>
       ) : waiting && phase === 'working' ? (
         <PulsingText>
           {row.phaseLabel && row.phaseLabel !== 'loading_model'
@@ -125,16 +130,10 @@ export const AssistantMessage = memo(function Answer({
           </View>
         </ContextMenu>
       ) : null}
-      {live && hasText && !thinking ? (
+      {live && hasText && !thinking && !waiting ? (
         <View testID="answer-working" style={styles.working}>
-          {message.activity?.tool ? (
-            <PulsingText variant="footnote">
-              {message.activity.label === 'web'
-                ? t('status.searching')
-                : message.activity.label
-                  ? t('status.usingApp', {app: message.activity.label})
-                  : t('status.working')}
-            </PulsingText>
+          {toolLabel ? (
+            <PulsingText variant="footnote">{toolLabel}</PulsingText>
           ) : (
             <PendingDot />
           )}
