@@ -1,0 +1,49 @@
+# Release check on iOS (test build, ANTICHAT_RELAY_URL=fake://connectors, a
+# model downloaded): chat → Miro card → Gmail card → Connect → answer from
+# Gmail → Dutch request uses Gmail. Screenshots in the Maestro test folder.
+appId: ${APP_ID}
+env:
+  TIMEOUT: 600000
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: composer-input
+    timeout: 60000
+- runFlow:
+    file: _send.yaml
+    env:
+      TEXT: Name three primary colors.
+- runFlow: _answer-done.yaml
+- takeScreenshot: ios-10-chat
+- runFlow: _new-chat.yaml
+- runFlow:
+    file: _send.yaml
+    env:
+      TEXT: Connect my Miro account.
+- runFlow: _answer-done.yaml
+- takeScreenshot: ios-11-miro-card
+- runFlow: _new-chat.yaml
+- runFlow:
+    file: _send.yaml
+    env:
+      TEXT: "Check my email: is there anything new from Sam?"
+- runFlow: _answer-done.yaml
+- takeScreenshot: ios-12-gmail-card
+- tapOn:
+    text: Connect
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: composer-send
+    timeout: 5000
+    optional: true
+- runFlow: _answer-done.yaml
+- takeScreenshot: ios-13-gmail-answer
+- runFlow: _new-chat.yaml
+- runFlow:
+    file: _send.yaml
+    env:
+      TEXT: Kijk in mijn mail of er iets nieuws is.
+- runFlow: _answer-done.yaml
+- takeScreenshot: ios-14-gmail-dutch

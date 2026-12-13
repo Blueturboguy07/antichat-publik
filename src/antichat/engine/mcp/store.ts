@@ -79,6 +79,8 @@ export interface ConnectorsDeps {
   /** Milliseconds between connection checks while a sign-in is open. */
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
+  /** How long to keep checking after the sign-in sheet closed unfinished. */
+  lateCheckMs?: number;
   clientInfo?: {name: string; version: string};
 }
 
@@ -196,6 +198,7 @@ export class ConnectorsStore {
   private loaded: Promise<void> | null = null;
   private wake: (() => void) | null = null;
   private cancelConnect: (() => void) | null = null;
+  private stopLateCheck: (() => void) | null = null;
   private readonly clients = new Map<string, McpClient>();
   private readonly sessions = new Map<string, OAuthSession>();
   private relayMcpClient: McpClient | null = null;
@@ -380,6 +383,7 @@ export class ConnectorsStore {
     if (!this.online || this.connecting) {
       return false;
     }
+    this.stopLateCheck?.();
     runInAction(() => {
       this.connecting = toolkit;
       this.error = null;
@@ -439,6 +443,10 @@ export class ConnectorsStore {
           return true;
         }
         if (closed) {
+          // Android reports the sheet closed whenever the app comes back to
+          // the front, even mid sign-in: keep looking a while in the
+          // background so a sign-in finished a little later still counts.
+          this.checkLate(toolkit);
           break;
         }
         const failed = this.connections.some(
@@ -464,7 +472,46 @@ export class ConnectorsStore {
   }
 
   cancelConnecting(): void {
+    this.stopLateCheck?.();
     this.cancelConnect?.();
+  }
+
+  /**
+   * After the sign-in sheet closed unfinished: check the connections every
+   * few seconds for a while, without blocking a new Connect.
+   */
+  private checkLate(toolkit: string): void {
+    this.stopLateCheck?.();
+    const interval = Math.max(this.deps.pollIntervalMs ?? 2500, 1);
+    const until = Date.now() + (this.deps.lateCheckMs ?? 90_000);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = () => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+      timer = null;
+      if (this.stopLateCheck === stop) {
+        this.stopLateCheck = null;
+      }
+    };
+    const tick = async () => {
+      timer = null;
+      try {
+        await this.refreshConnections();
+      } catch {
+        // Retried at the next tick.
+      }
+      if (this.stopLateCheck !== stop) {
+        return;
+      }
+      if (this.isConnected(toolkit) || Date.now() >= until) {
+        stop();
+        return;
+      }
+      timer = setTimeout(tick, interval);
+    };
+    this.stopLateCheck = stop;
+    timer = setTimeout(tick, interval);
   }
 
   /** The app came back (deep link or foreground): check right away. */

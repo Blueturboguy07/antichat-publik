@@ -444,7 +444,9 @@ describe('ConnectorsStore', () => {
     const shown = await tool.execute({app: 'email'}, ctx);
     expect(store.card).toMatchObject({slug: 'gmail', name: 'Gmail'});
     expect(shown.card).toMatchObject({type: 'connect_app', slug: 'gmail'});
-    expect(shown.text).toBe('Not connected yet: Gmail waits for the user to press Connect.');
+    expect(shown.text).toBe(
+      'Not connected yet: Gmail waits for the user to press Connect.',
+    );
 
     await tool.execute({app: 'Frobnicator'}, ctx);
     expect(store.card).toMatchObject({slug: null, name: 'Frobnicator'});
@@ -461,6 +463,8 @@ describe('ConnectorsStore', () => {
     const sheets: string[][] = [];
     const {store, opened} = makeStore(relayRoutes(state), {
       pollTimeoutMs: 60_000,
+      pollIntervalMs: 5,
+      lateCheckMs: 20,
       openSheet: async (url, prefix) => {
         sheets.push([url, prefix]);
         state.connected = false; // the person closed the sheet unfinished
@@ -475,6 +479,27 @@ describe('ConnectorsStore', () => {
     expect(opened).toEqual([]);
     expect(store.connecting).toBeNull();
     expect(store.error).toBeNull();
+  });
+
+  it('keeps checking after the sheet closes, so a late sign-in still counts (Android)', async () => {
+    const state = {connected: false, calls: [] as any[]};
+    const {store} = makeStore(relayRoutes(state), {
+      pollTimeoutMs: 60_000,
+      pollIntervalMs: 5,
+      lateCheckMs: 2_000,
+      openSheet: async () => {
+        state.connected = false; // the app came back to the front mid sign-in
+        return 'cancelled';
+      },
+    });
+    await store.refresh();
+    expect(await store.connect('gmail')).toBe(false);
+    expect(store.connecting).toBeNull();
+    state.connected = true; // the sign-in finished a moment later
+    for (let i = 0; i < 100 && !store.isConnected('gmail'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    expect(store.connectedSlugs).toEqual(['gmail']);
   });
 
   it('finishes the connect when the sheet comes back', async () => {

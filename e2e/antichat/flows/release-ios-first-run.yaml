@@ -1,0 +1,11 @@
+# Release check on iOS (test build with ANTICHAT_RELAY_URL=fake://connectors):
+# first run → Smart model → chat.
+appId: ${APP_ID}
+env:
+  TIMEOUT: 900000
+---
+- launchApp
+- tapOn: Get started
+- takeScreenshot: ios-01-pick
+- tapOn: Other options
+- takeScreenshot: ios-02-options
