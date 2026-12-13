@@ -12,6 +12,7 @@ publik/layer-files.txt
 publik/README.md
 publik/sync.sh
 README.md
+src/antichat/app/updater/source.ts
 src/antichat/ui/chat/ChatScreen.tsx
 src/antichat/ui/chat/EmptyState.tsx
 src/antichat/ui/chat/thread/AssistantMessage.tsx
