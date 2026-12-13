@@ -6,6 +6,7 @@ import {StyleSheet} from 'react-native-unistyles';
 import type {ConnectorsStore} from '../../engine/mcp/store';
 import {Button, Icon, Text, toast} from '../primitives';
 import {AppLogo} from './AppLogo';
+import {logoOf} from './logo';
 import {s} from './strings';
 
 export interface ConnectAppCardProps {
@@ -39,9 +40,7 @@ export const ConnectAppCard = observer(function ConnectCard({
   const online = store.online;
   const connected = slug ? store.isConnected(slug) : false;
   const connecting = !!slug && store.connecting === slug;
-  const logo = slug
-    ? store.toolkits.find(toolkit => toolkit.slug === slug)?.logo
-    : undefined;
+  const logo = logoOf(store.toolkits, {slug, name});
 
   const connect = async () => {
     if (!slug) {

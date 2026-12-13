@@ -126,6 +126,7 @@
     "generating": "Writing",
     "searching": "Searching",
     "working": "Working",
+    "usingApp": "Using {{app}}",
     "loadingModel": "Loading model"
   },
   "appearance": {

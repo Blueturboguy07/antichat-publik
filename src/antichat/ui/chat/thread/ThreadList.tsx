@@ -49,6 +49,8 @@ type ListRef = React.ComponentRef<typeof KeyboardAwareLegendList>;
 export const PIN_GAP = 4;
 /** How far the end of the conversation may be below the fold before the button shows. */
 const BOTTOM_BUTTON_AFTER = 96;
+/** Within this much of the end, a streaming answer is followed. */
+const FOLLOW_SLACK = 48;
 /** The pin animation: one move, the same on both platforms. */
 const PIN_MS = 320;
 const PIN_EASING = Easing.bezier(0.3, 0, 0.1, 1);
@@ -94,6 +96,10 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
     const [awayFromLatest, setAwayFromLatest] = useState(false);
     const blank = useRef(0);
     const touched = useRef(false);
+    /** The user is at the end: a streaming answer pulls the view along. */
+    const following = useRef(true);
+    /** A finger (or the fling after it) is moving the list. */
+    const userScrolling = useRef(false);
     const landing = useRef(0);
     const seenTurn = useRef(snapshot.turn);
     const landedTurn = useRef(snapshot.turn);
@@ -107,6 +113,9 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
     // Rule 4: an old chat opens at its end. A chat that has just been
     // started opens at its first message, with the answer growing under it.
     const openAtEnd = useRef(!(snapshot.generating && rows.length <= 2));
+
+    /** JS-side mirror of the question-pinning move (no following during it). */
+    const pinningRef = useRef(false);
 
     /** Where the messages end, and where the composer starts covering them. */
     const edges = useCallback(() => {
@@ -123,13 +132,32 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       return {state, contentEnd, visible};
     }, [composerHeight, topInset]);
 
-    /** Is the end of the messages out of sight below the composer? */
+    /**
+     * Is the end of the messages out of sight below the composer? While an
+     * answer streams and the user is at the end, keep its last line in view;
+     * once they scroll up, the view stays where they put it.
+     */
     const checkLatest = useCallback(() => {
       const at = edges();
-      if (at) {
-        const below = at.contentEnd - (at.state.scroll + at.visible);
-        setAwayFromLatest(below > BOTTOM_BUTTON_AFTER);
+      if (!at) {
+        return;
       }
+      const below = at.contentEnd - (at.state.scroll + at.visible);
+      if (
+        below > 1 &&
+        generating.current &&
+        following.current &&
+        !userScrolling.current &&
+        !pinningRef.current
+      ) {
+        listRef.current?.scrollToOffset({
+          offset: at.contentEnd - at.visible,
+          animated: false,
+        });
+        setAwayFromLatest(false);
+        return;
+      }
+      setAwayFromLatest(below > BOTTOM_BUTTON_AFTER);
     }, [edges]);
 
     // Rule 1: move the question to the top. The space under it reaches the
@@ -178,6 +206,10 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       [pinOffset, topInset],
     );
 
+    const endPin = useCallback(() => {
+      pinningRef.current = false;
+    }, []);
+
     const land = useCallback(
       (index: number) => {
         const list = listRef.current;
@@ -202,12 +234,14 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
         pinFrom.value = state.scroll;
         pinTo.value = target;
         pinning.value = true;
+        pinningRef.current = true;
         pinProgress.value = 0;
         pinProgress.value = withTiming(
           1,
           {duration: reduceMotion ? 120 : PIN_MS, easing: PIN_EASING},
           finished => {
             pinning.value = false;
+            runOnJS(endPin)();
             if (finished) {
               runOnJS(settle)(index, ticket);
             }
@@ -222,6 +256,7 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
         pinOffset,
         reduceMotion,
         settle,
+        endPin,
         topInset,
       ],
     );
@@ -229,6 +264,7 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
     const stopPin = useCallback(() => {
       landing.current += 1;
       pinning.value = false;
+      pinningRef.current = false;
       cancelAnimation(pinProgress);
     }, [pinProgress, pinning]);
 
@@ -252,6 +288,7 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       });
       blank.current = 0;
       touched.current = false;
+      following.current = true;
       stopPin();
       setAnchorIndex(pin ? index : undefined);
       if (pin) {
@@ -309,6 +346,13 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
         return;
       }
       noteScroll(state.scroll);
+      if (userScrolling.current) {
+        const at = edges();
+        if (at) {
+          following.current =
+            at.contentEnd - (at.state.scroll + at.visible) <= FOLLOW_SLACK;
+        }
+      }
       if (
         anchor.current !== undefined &&
         shouldReleaseBlank({
@@ -321,7 +365,7 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
         setAnchorIndex(undefined);
       }
       checkLatest();
-    }, [checkLatest]);
+    }, [checkLatest, edges]);
 
     // An answer that outgrew its reserved space needs none any more.
     useEffect(() => {
@@ -345,8 +389,18 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
     // A finger on the list ends the landing: the user decides from here.
     const onScrollBeginDrag = useCallback(() => {
       touched.current = true;
+      userScrolling.current = true;
       stopPin();
     }, [stopPin]);
+
+    // Drag and fling are over: from here growth follows only if they
+    // stopped at the end (onScroll has kept `following` up to date).
+    const onScrollEnd = useCallback(() => {
+      userScrolling.current = false;
+    }, []);
+    const onMomentumBegin = useCallback(() => {
+      userScrolling.current = true;
+    }, []);
 
     const scrollToLatest = useCallback(
       (animated: boolean) => {
@@ -356,6 +410,7 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
           return;
         }
         touched.current = true;
+        following.current = true;
         stopPin();
         // The end of the answer on the composer's top edge...
         let offset = Math.max(0, at.contentEnd - at.visible);
@@ -445,6 +500,9 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
           ListHeaderComponent={header}
           onScroll={onScroll}
           onScrollBeginDrag={onScrollBeginDrag}
+          onScrollEndDrag={onScrollEnd}
+          onMomentumScrollBegin={onMomentumBegin}
+          onMomentumScrollEnd={onScrollEnd}
           scrollEventThrottle={16}
         />
         <ScrollToBottomButton

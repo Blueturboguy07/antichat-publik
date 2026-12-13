@@ -31,9 +31,13 @@ import type {
   Starter,
 } from '../contracts/chat';
 import {Emitter, type PortError, type Unsubscribe} from '../contracts/common';
-import {cleanModelOutput} from '../engine/prompt/hygiene';
+import {
+  balanceStepThink,
+  cleanModelOutput,
+  opensThinkSilently,
+} from '../engine/prompt/hygiene';
 import {setChip} from '../engine/tools/chips';
-import type {AgentStep, MessageType} from '../../utils/types';
+import type {AgentStep, AgentToolCall, MessageType} from '../../utils/types';
 
 // ------------------------------------------------------------ upstream seam
 
@@ -903,7 +907,7 @@ export class UpstreamChat extends Emitter implements ChatPort {
         const reasoning = step.reasoningContent ?? '';
         key += `${content.length}:${tail(content)}:${reasoning.length}:${
           step.toolCalls?.length ?? 0
-        };`;
+        }:${step.toolOutcomes?.length ?? 0};`;
       }
       const run = this.run;
       const mine = run !== null && run.turnId === row.id;
@@ -1008,20 +1012,77 @@ export class UpstreamChat extends Emitter implements ChatPort {
     };
   }
 
+  /** Models seen closing a thinking block their template opened. */
+  private readonly silentThinkers = new Set<string>();
+
+  /**
+   * The turn with each step's thinking made explicit, so one step's stray
+   * `</think>` never shows its reasoning as the answer. While the last step
+   * streams from a model known to think silently, its text is hidden as
+   * reasoning until the closer arrives.
+   */
+  private balanced(
+    turn: MessageType.AssistantTurn,
+    live: boolean,
+  ): MessageType.AssistantTurn {
+    const steps = turn.steps ?? [];
+    const run = this.run;
+    const modelId =
+      (turn.metadata?.[META.modelId] as string | undefined) ??
+      (run !== null && run.turnId === turn.id ? run.modelId : undefined) ??
+      '';
+    if (steps.some(step => step.content && opensThinkSilently(step.content))) {
+      this.silentThinkers.add(modelId);
+    }
+    const silent = this.silentThinkers.has(modelId);
+    const cutOff =
+      !live &&
+      (!!turn.metadata?.[META.stopped] ||
+        this.stoppedIds.has(turn.id) ||
+        !!turn.metadata?.interrupted);
+    let changed = false;
+    const next = steps.map((step, index) => {
+      if (!step.content) {
+        return step;
+      }
+      // Still streaming, or cut off by Stop before the model closed its
+      // thinking: tag-free text from a silent thinker is reasoning.
+      const openTail =
+        index === steps.length - 1 &&
+        !step.toolCalls?.length &&
+        (live || cutOff);
+      const content = balanceStepThink(step.content, {
+        assumeOpen: silent && openTail,
+      });
+      if (content === step.content) {
+        return step;
+      }
+      changed = true;
+      return {...step, content};
+    });
+    return changed ? {...turn, steps: next} : turn;
+  }
+
   private turnFields(
     turn: MessageType.AssistantTurn,
     live: boolean,
   ): Pick<
     ChatMessageView,
-    'text' | 'status' | 'reasoning' | 'error' | 'modelId'
+    'text' | 'status' | 'reasoning' | 'error' | 'modelId' | 'activity'
   > {
     const metadata = turn.metadata ?? {};
     const raw = stepText(turn.steps);
     // The renderer closes half-written markdown itself while it streams.
-    const cleaned = cleanModelOutput(this.visibleText(turn), {
-      streaming: live,
-      repairMarkdown: false,
-    });
+    // A turn stopped mid-thought keeps that thought folded, not as answer.
+    const cutOff =
+      !live && (!!metadata[META.stopped] || this.stoppedIds.has(turn.id));
+    const cleaned = cleanModelOutput(
+      this.visibleText(this.balanced(turn, live)),
+      {
+        streaming: live || cutOff,
+        repairMarkdown: false,
+      },
+    );
     const reasoningText = [raw.reasoning.trim(), cleaned.reasoning ?? '']
       .filter(Boolean)
       .join('\n\n');
@@ -1079,8 +1140,59 @@ export class UpstreamChat extends Emitter implements ChatPort {
         : null),
       ...(error ? {error} : null),
       ...(typeof modelId === 'string' ? {modelId} : null),
+      ...(live ? {activity: liveActivity(turn.steps)} : null),
     };
   }
+}
+
+/** `GMAIL_SEND_EMAIL` → `Gmail`; `GOOGLECALENDAR_…` stays one word. */
+function appOfSlug(slug: string): string | undefined {
+  const head = slug.split('_')[0];
+  if (!head || head === 'COMPOSIO') {
+    return undefined;
+  }
+  return head.charAt(0) + head.slice(1).toLowerCase();
+}
+
+function slugOfCall(call: AgentToolCall): string | undefined {
+  try {
+    const args = JSON.parse(call.function.arguments || '{}');
+    const slug =
+      args.tool_slug ??
+      args.tools?.[0]?.tool_slug ??
+      args.toolkit ??
+      args.app ??
+      args.toolkit_slug;
+    return typeof slug === 'string' ? slug.toUpperCase() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What a live turn is doing between words, so the answer never looks
+ * finished while a tool is still running: `{label}` names the app or tool.
+ */
+export function liveActivity(steps: readonly AgentStep[] | undefined): {
+  label?: string;
+  tool: boolean;
+} {
+  const last = steps?.[steps.length - 1];
+  const calls = last?.toolCalls ?? [];
+  if (!last || calls.length === 0) {
+    return {tool: false};
+  }
+  const pending =
+    calls.find(
+      call => !(last.toolOutcomes ?? []).some(o => o.callId === call.id),
+    ) ?? calls[calls.length - 1];
+  const name = pending.function?.name ?? '';
+  if (/search/i.test(name) && !/^COMPOSIO/i.test(name)) {
+    return {tool: true, label: 'web'};
+  }
+  const slug = slugOfCall(pending) ?? name.toUpperCase();
+  const app = appOfSlug(slug);
+  return {tool: true, ...(app ? {label: app} : null)};
 }
 
 function imageUrisOf(input: SendOptions): string[] | undefined {

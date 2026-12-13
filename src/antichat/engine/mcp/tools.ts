@@ -118,7 +118,7 @@ export function createConnectAppTool(store: ConnectorsStore): AntichatTool {
         direct: false,
       };
       return {
-        text: `A Connect button for ${card.name} is now shown to the user. Nothing else can be done until they press it.`,
+        text: `Not connected yet: ${card.name} waits for the user to press Connect.`,
         // Not in M8's `RichCard` union yet: the chat UI draws it with
         // `ui/connectors/ConnectAppCard` once it knows the type.
         card: data as unknown as ToolOutput['card'],

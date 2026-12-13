@@ -7,6 +7,7 @@ import type {ConnectorsStore} from '../../engine/mcp/store';
 import {Sheet, type SheetHandle} from '../primitives';
 import {ApprovalCard} from './ApprovalCard';
 import {ConnectAppCard} from './ConnectAppCard';
+import {logoOf} from './logo';
 import {useConnectors} from './session';
 
 export interface ConnectorsHostProps {
@@ -91,8 +92,12 @@ export const ConnectorsSheets = observer(function Sheets({
             request={request}
             logo={
               store.online
-                ? store.toolkits.find(toolkit => toolkit.name === request.app)
-                    ?.logo
+                ? logoOf(store.toolkits, {
+                    name: request.app,
+                    slug: /^[A-Z0-9]+_[A-Z0-9_]+$/.test(request.key)
+                      ? request.key.split('_')[0]
+                      : undefined,
+                  })
                 : undefined
             }
             onAnswer={answer => store.answerApproval(request.id, answer)}

@@ -444,7 +444,7 @@ describe('ConnectorsStore', () => {
     const shown = await tool.execute({app: 'email'}, ctx);
     expect(store.card).toMatchObject({slug: 'gmail', name: 'Gmail'});
     expect(shown.card).toMatchObject({type: 'connect_app', slug: 'gmail'});
-    expect(shown.text).toContain('Connect button for Gmail');
+    expect(shown.text).toBe('Not connected yet: Gmail waits for the user to press Connect.');
 
     await tool.execute({app: 'Frobnicator'}, ctx);
     expect(store.card).toMatchObject({slug: null, name: 'Frobnicator'});

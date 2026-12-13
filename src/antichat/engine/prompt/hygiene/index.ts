@@ -256,3 +256,40 @@ export function cleanForContext(raw: string): string {
     repairMarkdown: false,
   }).content;
 }
+
+/**
+ * One agent step's raw text with its thinking made explicit. Some chat
+ * templates open `<think>` in the prompt, so the model only ever writes the
+ * closer: a `</think>` with no opener means everything before it was
+ * reasoning. Steps are balanced one by one; a stray closer in a later step
+ * must not leak that step's reasoning into the answer.
+ *
+ * `assumeOpen`: the step is still streaming and this model is known to open
+ * its thinking silently, so tag-free text is reasoning until the closer comes.
+ */
+export function balanceStepThink(
+  raw: string,
+  options: {assumeOpen?: boolean} = {},
+): string {
+  const text = normaliseThinkMarkup(raw);
+  const open = text.indexOf(THINK_OPEN);
+  const close = text.indexOf(THINK_CLOSE);
+  if (close !== -1 && (open === -1 || close < open)) {
+    return `${THINK_OPEN}${text}`;
+  }
+  if (options.assumeOpen && open === -1 && close === -1 && text.trim()) {
+    return `${THINK_OPEN}${text}`;
+  }
+  return text;
+}
+
+/** True when the text closes a thinking block it never opened. */
+export function opensThinkSilently(raw: string): boolean {
+  const text = normaliseThinkMarkup(raw);
+  const close = text.indexOf(THINK_CLOSE);
+  if (close === -1) {
+    return false;
+  }
+  const open = text.indexOf(THINK_OPEN);
+  return open === -1 || close < open;
+}

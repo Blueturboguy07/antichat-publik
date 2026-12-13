@@ -125,6 +125,21 @@ export const AssistantMessage = memo(function Answer({
           </View>
         </ContextMenu>
       ) : null}
+      {live && hasText && !thinking ? (
+        <View testID="answer-working" style={styles.working}>
+          {message.activity?.tool ? (
+            <PulsingText variant="footnote">
+              {message.activity.label === 'web'
+                ? t('status.searching')
+                : message.activity.label
+                  ? t('status.usingApp', {app: message.activity.label})
+                  : t('status.working')}
+            </PulsingText>
+          ) : (
+            <PendingDot />
+          )}
+        </View>
+      ) : null}
       {failed ? (
         <InlineError
           testID="answer-error"
@@ -162,6 +177,10 @@ const styles = StyleSheet.create(theme => ({
   },
   draft: {
     overflow: 'hidden',
+  },
+  working: {
+    marginTop: theme.spacing.sm,
+    alignSelf: 'flex-start',
   },
   errorAfterText: {
     marginTop: theme.spacing.md,

@@ -72,6 +72,40 @@ describe('UpstreamChat: reading a stored chat', () => {
     expect(second.reasoning?.text).toBe('hidden plan');
   });
 
+  it('folds a later step whose thinking only has a closer', () => {
+    const {upstream, chat} = setup();
+    upstream.seed('c1', [
+      upstream.user('Mail my dad', 'u1'),
+      upstream.turn(
+        [
+          {
+            content: '<think>plan</think>Let me look.',
+            toolCalls: [
+              {
+                id: 't1',
+                type: 'function',
+                function: {name: 'x', arguments: '{}'},
+              },
+            ],
+          },
+          {
+            content:
+              'I need the address. Let me craft a reply.</think>I could not send it.',
+          },
+        ] as any,
+        {},
+        'a1',
+      ),
+    ]);
+    upstream.open('c1');
+    const [, reply] = chat.messages('c1');
+    expect(reply.text).not.toContain('</think>');
+    expect(reply.text).not.toContain('craft a reply');
+    expect(reply.text).toContain('Let me look.');
+    expect(reply.text).toContain('I could not send it.');
+    expect(reply.reasoning?.text).toContain('Let me craft a reply.');
+  });
+
   it('maps stopped, failed and system rows to typed states', () => {
     const {upstream, chat} = setup();
     upstream.seed('c1', [
@@ -625,5 +659,53 @@ describe('UpstreamChat: follow-ups and starters', () => {
     const {chat} = setup();
     expect(chat.starters(3)).toHaveLength(3);
     expect(chat.starters()).toHaveLength(4);
+  });
+});
+
+describe('liveActivity', () => {
+  const {liveActivity} = require('../chat');
+  const call = (name: string, args: object) => ({
+    id: 'c1',
+    type: 'function',
+    function: {name, arguments: JSON.stringify(args)},
+  });
+  it('names the app a running tool works in', () => {
+    expect(
+      liveActivity([
+        {
+          content: 'On it.',
+          toolCalls: [
+            call('COMPOSIO_MULTI_EXECUTE_TOOL', {
+              tools: [{tool_slug: 'GMAIL_SEND_EMAIL', arguments: {}}],
+            }),
+          ],
+        },
+      ]),
+    ).toEqual({tool: true, label: 'Gmail'});
+    expect(
+      liveActivity([{toolCalls: [call('web_search', {query: 'x'})]}]),
+    ).toEqual({tool: true, label: 'web'});
+    expect(liveActivity([{content: 'Writing'}])).toEqual({tool: false});
+  });
+});
+
+describe('UpstreamChat: models that open their thinking silently', () => {
+  it('hides the reasoning live once the model is known to think that way', async () => {
+    const upstream = new FakeChatUpstream();
+    const chat = new UpstreamChat(upstream);
+    chat.start();
+    const first = await chat.send(null, {text: 'One'});
+    upstream.token({content: 'Plan.</think>Answer one'});
+    expect(chat.messages(first.conversationId)[1].text).toBe('Answer one');
+    upstream.finish();
+    await settle();
+
+    const second = await chat.send(first.conversationId, {text: 'Two'});
+    upstream.token({content: 'Still weighing the options'});
+    const live = chat.messages(second.conversationId)[3];
+    expect(live.text).toBe('');
+    expect(live.reasoning?.text).toContain('Still weighing');
+    upstream.token({content: 'Still weighing the options</think>Answer two'});
+    expect(chat.messages(second.conversationId)[3].text).toBe('Answer two');
   });
 });
