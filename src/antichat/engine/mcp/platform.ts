@@ -247,7 +247,14 @@ export function createPlatformDeps(isOnline: () => boolean): ConnectorsDeps {
         // The fake sign-in is done the moment it is asked for.
         return 'returned';
       }
-      const sheet = await openSignInSheet(url, callbackPrefix);
+      // Android: the browser, in its own task. A Custom Tab lives in the
+      // app's task, and coming back to the app (its icon, a notification, a
+      // password or 2-step prompt) wipes it mid sign-in, so the sign-in
+      // never finished on real phones.
+      const sheet =
+        Platform.OS === 'android'
+          ? null
+          : await openSignInSheet(url, callbackPrefix);
       if (!sheet) {
         await Linking.openURL(url);
         // The browser path: the deep link and the checks finish the connect.
