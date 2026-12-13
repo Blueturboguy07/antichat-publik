@@ -30,6 +30,27 @@ const config = {
     blockList: ['refs', 'models'].map(
       dir => new RegExp(`^${require('path').join(__dirname, dir)}/.*`),
     ),
+    // ANTICHAT: the fake connectors (relay + Composio in the app) exist only
+    // in test builds made with ANTICHAT_RELAY_URL=fake://connectors. Every
+    // other build, store builds included, bundles the empty stub instead.
+    resolveRequest: (context, moduleName, platform) => {
+      if (moduleName === 'antichat-fake-connectors') {
+        const dir = require('path').join(
+          __dirname,
+          'src/antichat/testing/fakeConnectors',
+        );
+        return {
+          type: 'sourceFile',
+          filePath: require('path').join(
+            dir,
+            process.env.ANTICHAT_RELAY_URL === 'fake://connectors'
+              ? 'index.ts'
+              : 'stub.ts',
+          ),
+        };
+      }
+      return context.resolveRequest(context, moduleName, platform);
+    },
   },
   transformer: {
     babelTransformerPath: require.resolve(

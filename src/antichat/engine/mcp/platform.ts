@@ -7,6 +7,11 @@
  * itself when the page redirects to `antichat://…`. Where the sheet is not
  * available they open in the system browser and return through a deep link.
  */
+import {
+  FAKE_RELAY_BASE,
+  fakeConnectorsAvailable,
+  fakeConnectorsFetch,
+} from 'antichat-fake-connectors';
 import 'react-native-get-random-values';
 
 import * as RNFS from '@dr.pogodin/react-native-fs';
@@ -219,13 +224,18 @@ export async function readRelayOverride(): Promise<string | null> {
 
 export function createPlatformDeps(isOnline: () => boolean): ConnectorsDeps {
   setLocalHttpAllowed(isDevBuild());
-  const doFetch = fetch as unknown as FetchLike;
+  // TEST BUILDS ONLY (ANTICHAT_RELAY_URL=fake://connectors): the relay and
+  // Composio answer from inside the app. Other builds bundle a stub.
+  const fake = fakeConnectorsAvailable;
+  const doFetch = fakeConnectorsFetch(fetch as unknown as FetchLike);
   return {
     relay: new RelayClient({
       fetch: doFetch,
       installId: () => getInstallId(),
       platform: Platform.OS,
-      baseUrlOverride: readRelayOverride(),
+      baseUrlOverride: fake
+        ? Promise.resolve(FAKE_RELAY_BASE)
+        : readRelayOverride(),
     }),
     storage: AsyncStorage,
     secure: keychainStore,
@@ -233,6 +243,10 @@ export function createPlatformDeps(isOnline: () => boolean): ConnectorsDeps {
     randomBytes,
     openUrl: url => Linking.openURL(url),
     openSheet: async (url, callbackPrefix) => {
+      if (fake) {
+        // The fake sign-in is done the moment it is asked for.
+        return 'returned';
+      }
       const sheet = await openSignInSheet(url, callbackPrefix);
       if (!sheet) {
         await Linking.openURL(url);

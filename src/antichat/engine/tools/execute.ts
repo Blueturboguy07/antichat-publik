@@ -199,6 +199,9 @@ export async function executeGuarded(
     const timedOut = failure instanceof ToolTimeout;
     const cancelled = !timedOut && !!context.signal?.aborted;
     const message = (failure as Error)?.message ?? 'failed';
+    if (!timedOut && !cancelled) {
+      guards.guard.release(name, check.args);
+    }
     error(
       timedOut ? 'timeout' : cancelled ? 'cancelled' : 'failed',
       message,
@@ -219,6 +222,7 @@ export async function executeGuarded(
   const content = capResult(output.text, options.resultChars ?? tool.resultCap);
   const durationMs = Date.now() - started;
   if (output.isError) {
+    guards.guard.release(name, check.args);
     error('failed', output.text.slice(0, 200), false);
   } else {
     emit({

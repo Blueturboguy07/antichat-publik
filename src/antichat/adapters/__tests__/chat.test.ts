@@ -1,6 +1,10 @@
 import type {ChatEvent} from '../../contracts';
 import {META, UpstreamChat} from '../chat';
 import {FakeChatUpstream, settle} from './support/fakeChatUpstream';
+import {silentThinkers} from '../../engine/prompt/hygiene/stepWatch';
+
+// What the adapter learns about a model's thinking is app-wide.
+beforeEach(() => silentThinkers.clear());
 
 function setup(options: {now?: () => number} = {}) {
   const upstream = new FakeChatUpstream();

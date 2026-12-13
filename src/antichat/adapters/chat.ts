@@ -36,6 +36,7 @@ import {
   cleanModelOutput,
   opensThinkSilently,
 } from '../engine/prompt/hygiene';
+import {silentThinkers} from '../engine/prompt/hygiene/stepWatch';
 import {setChip} from '../engine/tools/chips';
 import type {AgentStep, MessageType} from '../../utils/types';
 
@@ -1012,9 +1013,6 @@ export class UpstreamChat extends Emitter implements ChatPort {
     };
   }
 
-  /** Models seen closing a thinking block their template opened. */
-  private readonly silentThinkers = new Set<string>();
-
   /**
    * The turn with each step's thinking made explicit, so one step's stray
    * `</think>` never shows its reasoning as the answer. While the last step
@@ -1031,10 +1029,13 @@ export class UpstreamChat extends Emitter implements ChatPort {
       (turn.metadata?.[META.modelId] as string | undefined) ??
       (run !== null && run.turnId === turn.id ? run.modelId : undefined) ??
       '';
-    if (steps.some(step => step.content && opensThinkSilently(step.content))) {
-      this.silentThinkers.add(modelId);
+    if (
+      modelId &&
+      steps.some(step => step.content && opensThinkSilently(step.content))
+    ) {
+      silentThinkers.add(modelId);
     }
-    const silent = this.silentThinkers.has(modelId);
+    const silent = !!modelId && silentThinkers.has(modelId);
     const cutOff =
       !live &&
       (!!turn.metadata?.[META.stopped] ||
@@ -1047,10 +1048,10 @@ export class UpstreamChat extends Emitter implements ChatPort {
       }
       // Still streaming, or cut off by Stop before the model closed its
       // thinking: tag-free text from a silent thinker is reasoning.
+      // A step before the last with no calls was cut by the step watch
+      // while it thought; its text is thinking too.
       const openTail =
-        index === steps.length - 1 &&
-        !step.toolCalls?.length &&
-        (live || cutOff);
+        !step.toolCalls?.length && (index < steps.length - 1 || live || cutOff);
       const content = balanceStepThink(step.content, {
         assumeOpen: silent && openTail,
       });

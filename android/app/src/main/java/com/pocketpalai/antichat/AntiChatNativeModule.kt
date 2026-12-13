@@ -134,6 +134,47 @@ class AntiChatNativeModule(reactContext: ReactApplicationContext) :
   // ---- diagnostics (test builds) ------------------------------------------
 
   /** The launching intent's action (a device lab starts self-tests with one). */
+  /** Folder the updater downloads into (shared through UpdateFileProvider). */
+  @ReactMethod
+  fun updatesDir(promise: Promise) {
+    val dir = File(reactApplicationContext.cacheDir, "updates")
+    dir.mkdirs()
+    promise.resolve(dir.absolutePath)
+  }
+
+  /**
+   * Hands a downloaded APK to Android's installer. Without the "install
+   * unknown apps" right yet, opens that setting for this app instead and
+   * resolves "settings"; the user comes back and taps Update again.
+   */
+  @ReactMethod
+  fun installApk(path: String, promise: Promise) {
+    try {
+      val context = reactApplicationContext
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+          !context.packageManager.canRequestPackageInstalls()) {
+        val settings = android.content.Intent(
+            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            android.net.Uri.parse("package:${context.packageName}"))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(settings)
+        promise.resolve("settings")
+        return
+      }
+      val file = File(path)
+      val uri = androidx.core.content.FileProvider.getUriForFile(
+          context, "${context.packageName}.updates", file)
+      val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+          .setDataAndType(uri, "application/vnd.android.package-archive")
+          .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(intent)
+      promise.resolve("installer")
+    } catch (error: Throwable) {
+      promise.reject("install_failed", error.message, error)
+    }
+  }
+
   @ReactMethod
   fun launchAction(promise: Promise) {
     promise.resolve(com.pocketpal.MainActivity.launchAction)

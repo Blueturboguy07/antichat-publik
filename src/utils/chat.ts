@@ -1,4 +1,5 @@
 import {applyTemplate, Templates} from 'chat-formatter';
+import {pastToolResult} from '../antichat/engine/mcp/permissions';
 import {JinjaFormattedChatResult, LlamaContext} from 'llama.rn';
 import {CompletionParams} from './completionTypes';
 import {defaultCompletionParams} from './completionSettingsVersions';
@@ -170,7 +171,8 @@ function stepToApiMessages(step: AgentStep): ChatMessage[] {
   const toolMsgs: ChatMessage[] = outcomes.map(o => ({
     role: 'tool',
     tool_call_id: o.callId,
-    content: o.responseContent,
+    // ANTICHAT: an old "declined" binds that call only.
+    content: pastToolResult(o.responseContent),
   }));
   // Orphan-pair guard (see fn doc): for any toolCall that lacks a
   // matching outcome, synthesize a sentinel response. Order matches the

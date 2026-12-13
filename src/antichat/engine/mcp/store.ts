@@ -665,6 +665,21 @@ export class ConnectorsStore {
    * Show the Connect card for an app the model (or the user) named. Returns
    * the card, or null when the app is already connected.
    */
+  /**
+   * The directory, loaded if it never was (the Connectors screen not opened
+   * yet), so a card for any app has its slug. Waits at most `timeoutMs`.
+   */
+  async ensureDirectory(name: string, timeoutMs = 6000): Promise<void> {
+    await this.load();
+    if (resolveApp(name, this.toolkits) || this.toolkitsState === 'ready') {
+      return;
+    }
+    await Promise.race([
+      this.refresh().catch(() => {}),
+      new Promise(resolve => setTimeout(resolve, timeoutMs)),
+    ]);
+  }
+
   showCard(name: string, direct = false): ConnectCard | null {
     const app = resolveApp(name, this.toolkits);
     if (app && this.isConnected(app.slug)) {

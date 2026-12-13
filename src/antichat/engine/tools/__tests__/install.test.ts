@@ -168,3 +168,24 @@ describe('tool engine installation', () => {
     );
   });
 });
+
+describe('search_tools activation', () => {
+  beforeEach(reset);
+  afterAll(reset);
+
+  it('switches found tools on for the chat, where the next turn reads them', async () => {
+    installToolEngine();
+    const {activatedTools} = require('../chips');
+    const searchTools = toolCatalog.get('search_tools')!;
+    const deferred = toolCatalog
+      .all()
+      .find(tool => tool.tier === 'deferred' && tool.kind !== 'online');
+    expect(deferred).toBeTruthy();
+    await searchTools.execute(
+      {query: deferred!.name.replace(/_/g, ' ')},
+      {now: new Date(), turnId: 'chat-42:abc:0'},
+    );
+    // Before the fix this landed under 'chat-42:abc:0' and was never seen.
+    expect(activatedTools('chat-42')).toContain(deferred!.name);
+  });
+});

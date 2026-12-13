@@ -71,7 +71,7 @@ export const AssistantMessage = memo(function Answer({
 
   const waiting = live && message.status === 'pending';
   const thinking = live && phase === 'thinking';
-  const hasText = !!stream || message.text.length > 0;
+  const hasText = (live && !!stream) || message.text.trim().length > 0;
   const done = !live && message.status !== 'error';
   const failed = message.status === 'error';
   const toolLabel = live ? tool : null;
@@ -158,7 +158,14 @@ export const AssistantMessage = memo(function Answer({
       {/* publik edition: the one link of a publik error */}
       {done && hasText ? <ActionRow message={message} busy={busy} /> : null}
       {/* Web sources and the Connect card of this answer's tools. */}
-      {done ? <AnswerExtras messageId={message.id} /> : null}
+      {done ? (
+        <AnswerExtras
+          messageId={message.id}
+          // The turn ended at the card: once connected, the newest answer
+          // runs again and now uses the app.
+          onConnected={row.last ? () => actions.regenerate(message) : undefined}
+        />
+      ) : null}
       {/* M9: which saved memories this answer drew on. */}
       {done && hasText ? (
         <MemoryUsedChip messageId={message.id} onManage={openMemory} />

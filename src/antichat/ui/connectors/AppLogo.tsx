@@ -1,64 +1,44 @@
 import React, {useEffect, useState} from 'react';
-import {View} from 'react-native';
+import {Image, View} from 'react-native';
 import {SvgXml} from 'react-native-svg';
 import {StyleSheet} from 'react-native-unistyles';
 
 import {Text} from '../primitives';
+import {logoFrom, type Logo} from './logoKind';
+
+export {drawableSvg} from './logoKind';
 
 export interface AppLogoProps {
   name: string;
-  /** https URL of an SVG logo; a letter tile is drawn without one. */
+  /** https URL of the logo (SVG or a picture); a letter tile without one. */
   uri?: string;
   size?: number;
 }
 
 /** Logos already fetched this session; `null` is one that cannot be drawn. */
-const cache = new Map<string, string | null>();
-const pending = new Map<string, Promise<string | null>>();
+const cache = new Map<string, Logo | null>();
+const pending = new Map<string, Promise<Logo | null>>();
 const LAZY_MS = 120;
 
-const percent = (value: string) =>
-  Math.max(0, Math.min(255, Math.round((parseFloat(value) / 100) * 255)));
-
-/**
- * Makes a downloaded logo drawable, or says it is not (null). Exported
- * drawings often write colours as `rgb(0%, 36.5%, 72.9%)`, which the SVG
- * renderer on iOS draws as nothing: those become plain numbers.
- */
-export function drawableSvg(source: string): string | null {
-  const start = source.indexOf('<svg');
-  if (
-    start < 0 ||
-    !/<(path|rect|circle|ellipse|polygon|polyline|line|use|image|text)\b/.test(
-      source,
-    )
-  ) {
-    return null;
-  }
-  return (
-    source
-      .slice(start)
-      // Whitespace written as character references (`&#10;` inside path
-      // data) makes the native SVG parser throw: plain spaces instead.
-      .replace(/&#(?:x0*(?:9|a|d|20)|0*(?:9|10|13|32));/gi, ' ')
-      .replace(
-        /rgb\(\s*([\d.]+)%\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)/g,
-        (_all, r, g, b) => `rgb(${percent(r)},${percent(g)},${percent(b)})`,
-      )
-  );
-}
-
-function load(uri: string): Promise<string | null> {
+function load(uri: string): Promise<Logo | null> {
   let job = pending.get(uri);
   if (!job) {
     job = fetch(uri)
-      .then(answer => (answer.ok ? answer.text() : ''))
-      .then(drawableSvg)
+      .then(async answer => {
+        if (!answer.ok) {
+          return null;
+        }
+        const type = answer.headers.get('content-type') ?? '';
+        if (/^image\/(?!svg)/i.test(type)) {
+          return {picture: true} as const;
+        }
+        return logoFrom(type, await answer.text());
+      })
       .catch(() => null)
-      .then(xml => {
-        cache.set(uri, xml);
+      .then(logo => {
+        cache.set(uri, logo);
         pending.delete(uri);
-        return xml;
+        return logo;
       });
     pending.set(uri, job);
   }
@@ -94,19 +74,19 @@ class LogoBoundary extends React.Component<
  * cannot be loaded or drawn, the tile shows the app's first letter.
  */
 export function AppLogo({name, uri, size = 40}: AppLogoProps) {
-  const [xml, setXml] = useState<string | null>(
+  const [logo, setLogo] = useState<Logo | null>(
     uri ? (cache.get(uri) ?? null) : null,
   );
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
     if (!uri) {
-      setXml(null);
+      setLogo(null);
       return;
     }
     const known = cache.get(uri);
     if (known !== undefined) {
-      setXml(known);
+      setLogo(known);
       return;
     }
     let current = true;
@@ -115,7 +95,7 @@ export function AppLogo({name, uri, size = 40}: AppLogoProps) {
     const timer = setTimeout(() => {
       load(uri).then(loaded => {
         if (current) {
-          setXml(loaded);
+          setLogo(loaded);
         }
       });
     }, LAZY_MS);
@@ -127,15 +107,24 @@ export function AppLogo({name, uri, size = 40}: AppLogoProps) {
   const inner = Math.round(size * 0.6);
   return (
     <View style={styles.tile(size)} accessibilityElementsHidden>
-      {xml && !failed ? (
-        <LogoBoundary onError={() => setFailed(true)}>
-          <SvgXml
-            xml={xml}
-            width={inner}
-            height={inner}
+      {logo && uri && !failed ? (
+        'svg' in logo ? (
+          <LogoBoundary onError={() => setFailed(true)}>
+            <SvgXml
+              xml={logo.svg}
+              width={inner}
+              height={inner}
+              onError={() => setFailed(true)}
+            />
+          </LogoBoundary>
+        ) : (
+          <Image
+            source={{uri}}
+            style={{width: inner, height: inner}}
+            resizeMode="contain"
             onError={() => setFailed(true)}
           />
-        </LogoBoundary>
+        )
       ) : (
         <Text variant="headline" style={styles.letter}>
           {name.trim().charAt(0).toUpperCase() || '?'}

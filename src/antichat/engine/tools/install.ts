@@ -79,7 +79,13 @@ export function registerBuiltinTools(catalog: ToolCatalog = toolCatalog): void {
         webToolAllowed(tool.name) &&
         (!isOfflineChat(chatOfTurn(context.turnId)) ||
           allowedOffline(tool.name, () => tool.kind)),
-      activation: 'turn',
+      // The agent loop offers found tools from its next step
+      // (newlyActivatedTools), so the model calls them in the same answer.
+      activation: 'step',
+      // Activations belong to the chat: the next turn reads them by chat id.
+      // Keyed by turn id they were never seen again, so an app found through
+      // search_tools (any message that did not name it) never got its tools.
+      chatId: context => chatOfTurn(context.turnId),
     }),
   );
   if (catalog === toolCatalog) {

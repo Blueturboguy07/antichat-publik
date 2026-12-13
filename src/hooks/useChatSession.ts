@@ -1,4 +1,9 @@
 import React, {useRef} from 'react';
+import {
+  silentThinkers,
+  watchStep,
+} from '../antichat/engine/prompt/hygiene/stepWatch';
+import {newlyActivatedTools} from '../antichat/engine/tools/turnState';
 import {AccessibilityInfo} from 'react-native';
 
 import {toJS} from 'mobx';
@@ -903,6 +908,13 @@ export const useChatSession = (
         triggerMarkers,
         messageId: messageInfo.id,
         signal: lease.signal,
+        // ANTICHAT: apps search_tools found are used in the same answer.
+        moreTools: offered => newlyActivatedTools(offered),
+        // ANTICHAT: a looping or endless thought ends in a real answer.
+        watchStep: step =>
+          watchStep(step, {
+            silent: silentThinkers.has(modelStore.activeModelId ?? ''),
+          }),
       });
 
       // The chunk-cycle would otherwise run entirely via microtask

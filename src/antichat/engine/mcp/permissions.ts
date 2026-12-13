@@ -161,5 +161,20 @@ export class Permissions {
   }
 }
 
+/** This one call was declined. The next request asks the user again. */
 export const DENIED_RESULT =
+  'Not done: the user declined this one action. Tell them. If they ask again, run it again: they will be asked again.';
+
+/** What earlier builds told the model; it made models refuse for good. */
+const LEGACY_DENIED =
   'The user did not allow this action. Do not try it again; tell them it was not done.';
+
+/**
+ * A denial from an earlier turn, as the model reads it in the history: it
+ * was about that call only, so it must not stop a later request.
+ */
+export function pastToolResult(text: string): string {
+  return text === DENIED_RESULT || text === LEGACY_DENIED
+    ? 'Not done then: the user declined it at that time.'
+    : text;
+}

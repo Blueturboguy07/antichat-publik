@@ -21,6 +21,18 @@ export function logoOf(
   if (found?.logo) {
     return found.logo;
   }
-  const key = found?.slug ?? app.slug;
+  // Not in the loaded directory (or none loaded yet): Composio's slugs are
+  // the app's name in lower case without spaces ("Google Sheets" →
+  // googlesheets), so the name finds the logo too.
+  const key = found?.slug ?? app.slug ?? slugOfName(app.name);
   return key ? composioLogo(key) : undefined;
+}
+
+/** "Google Sheets" → "googlesheets"; null when nothing is left. */
+export function slugOfName(name?: string): string | null {
+  const slug = (name ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '');
+  return slug || null;
 }

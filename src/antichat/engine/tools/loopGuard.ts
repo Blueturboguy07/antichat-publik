@@ -140,6 +140,15 @@ export class LoopGuard {
     this.calls += 1;
     return {action: 'run'};
   }
+
+  /**
+   * A call that failed (no answer from the app) did not happen as far as
+   * duplicates go: the same call may run again. Budget and near-repeat
+   * limits still count it.
+   */
+  release(name: string, args: unknown): void {
+    this.seen.delete(callKey(name, args));
+  }
 }
 
 /**

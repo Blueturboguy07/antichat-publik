@@ -1,5 +1,6 @@
 import '../theme/unistyles';
 
+import {UpdatePrompt} from './updater/UpdatePrompt';
 import React, {useEffect, useMemo} from 'react';
 import {Linking, LogBox, StatusBar, useWindowDimensions} from 'react-native';
 import {
@@ -255,6 +256,8 @@ export function AntiChatApp() {
           {currentBackend() === 'real' ? <RealBackendHost /> : null}
           <HistoryOverlays />
           <ToastHost />
+          {/* Android: a newer release of this edition, installed in place. */}
+          <UpdatePrompt />
           {/* M12: write approvals, the Connect card, sign-in deep links. */}
           <ConnectorsHost
             // The chat draws the Connect card under the answer itself.

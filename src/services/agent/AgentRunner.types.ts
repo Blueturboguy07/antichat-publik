@@ -1,3 +1,4 @@
+import type {ToolDefinition} from '../talents/types';
 import type {
   AgentStep,
   AgentToolCall,
@@ -112,4 +113,19 @@ export interface AgentRunOptions {
   messageId: string;
   maxTurns?: number;
   signal?: AbortSignal;
+  /**
+   * ANTICHAT: looks at the step so far while it streams. 'cut' stops the
+   * step (a loop, or thinking that never reaches an answer); the run then
+   * answers once more with thinking off and no tools. 'stop' ends the run.
+   */
+  /**
+   * ANTICHAT: tools switched on during the run (search_tools found them):
+   * offered from the next step of the same run, not only the next message.
+   * Gets the names offered so far; returns the definitions to add.
+   */
+  moreTools?: (offered: string[]) => ToolDefinition[];
+  watchStep?: (step: {
+    content: string;
+    reasoning: string;
+  }) => 'cut' | 'stop' | null;
 }

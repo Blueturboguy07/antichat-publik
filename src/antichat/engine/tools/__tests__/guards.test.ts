@@ -389,3 +389,15 @@ describe('tool descriptions', () => {
     expect(trimDescription('Short.')).toBe('Short.');
   });
 });
+
+describe('LoopGuard.release', () => {
+  it('lets a failed call run again, once', () => {
+    const {LoopGuard, LOOP_POLICY} = require('../loopGuard');
+    const guard = new LoopGuard(LOOP_POLICY.B);
+    expect(guard.admit('search', {query: 'FILIP'}).action).toBe('run');
+    guard.release('search', {query: 'FILIP'});
+    expect(guard.admit('search', {query: 'FILIP'}).action).toBe('run');
+    expect(guard.admit('search', {query: 'FILIP'}).action).toBe('skip');
+    expect(guard.admit('search', {query: 'Philip'}).action).toBe('run');
+  });
+});

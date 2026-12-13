@@ -12,6 +12,9 @@
 # reports (src/antichat/app/diagnostics.ts; read them with tools/antichat/diag-read.sh).
 # ANTICHAT_RELAY_URL=http://<mac>:8790 bakes a connectors relay into the bundle
 # (test builds; tools/antichat/relay-local.sh). Without it: the hosted relay.
+# ANTICHAT_RELAY_URL=fake://connectors: the relay and Composio are faked in the
+# app (src/antichat/testing/fakeConnectors), so connector flows run on the
+# emulator and in device labs without an OAuth sign-in. Test builds only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/tools/android-env.sh"
@@ -25,6 +28,14 @@ if ANTICHAT_RELEASE_DEV_ID="${ANTICHAT_RELEASE_DEV_ID:-1}" ./gradlew :app:create
 else
   grep -E "^e: |error:|FAILED|What went wrong" -A3 "$LOG" | cut -c1-400 | head -40 >&2
   echo "build failed; log: $LOG" >&2
+  exit 1
+fi
+# The fake connectors (ANTICHAT_RELAY_URL=fake://connectors) belong to test
+# builds only: any other build that carries them is refused.
+if [ "${ANTICHAT_RELAY_URL:-}" != "fake://connectors" ] &&
+  unzip -p "$APK" assets/index.android.bundle | grep -aq "fake-relay.antichat.test"; then
+  echo "build refused: the fake connectors are in a non-test build ($APK)" >&2
+  rm -f "$APK"
   exit 1
 fi
 if [ "${1:-}" = install ]; then

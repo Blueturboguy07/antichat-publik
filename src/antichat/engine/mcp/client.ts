@@ -184,14 +184,20 @@ export class McpClient {
     return tools;
   }
 
+  /**
+   * Run a tool. A dropped connection (a phone waking with a dead socket, a
+   * network switch) or a busy server is retried quietly: twice for a read;
+   * once for a write, and only when the request never left the phone.
+   */
   async callTool(
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
+    options: {write?: boolean} = {},
   ): Promise<McpCallResult> {
-    const result = await this.request(
-      'tools/call',
-      {name, arguments: args},
+    const result = await this.withRetry(
+      () => this.request('tools/call', {name, arguments: args}, signal),
+      !!options.write,
       signal,
     );
     const parts: string[] = [];
@@ -212,6 +218,34 @@ export class McpClient {
       isError: result?.isError === true,
       structured: result?.structuredContent,
     };
+  }
+
+  private async withRetry<T>(
+    run: () => Promise<T>,
+    write: boolean,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const delays = write ? [400] : [400, 1500];
+    for (let attempt = 0; ; attempt++) {
+      const started = Date.now();
+      try {
+        return await run();
+      } catch (error) {
+        if (!retryable(error, write, Date.now() - started)) {
+          throw error;
+        }
+        const delay = delays[attempt];
+        if (delay === undefined || signal?.aborted) {
+          throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
+        if (signal?.aborted) {
+          throw new McpError('cancelled', 'cancelled');
+        }
+        // A dead socket may hold a dead session too: start clean.
+        this.reset();
+      }
+    }
   }
 
   /** A request after the handshake; re-initializes once on a stale session. */
@@ -354,4 +388,23 @@ export class McpClient {
     }
     return answer.result;
   }
+}
+
+/** Worth one more try: the connection dropped, or the server was busy. */
+function retryable(error: unknown, write: boolean, elapsedMs: number): boolean {
+  if (!(error instanceof McpError)) {
+    return false;
+  }
+  if (write) {
+    // A fast transport failure: the request most likely never went out.
+    return (
+      error.code === 'network' &&
+      elapsedMs < 2000 &&
+      !error.message.includes('in time')
+    );
+  }
+  return (
+    error.code === 'network' ||
+    (error.code === 'http' && [429, 502, 503, 504].includes(error.status ?? 0))
+  );
 }

@@ -425,3 +425,48 @@ describe('relay out of capacity', () => {
     ).toBe('Connections are busy, try again later.');
   });
 });
+
+describe('McpClient quiet retry', () => {
+  const route = mcpRoute('https://mcp.test/mcp', method =>
+    method === 'initialize'
+      ? {protocolVersion: '2025-06-18', serverInfo: {name: 'Demo'}}
+      : {content: [{type: 'text', text: 'ok'}]},
+  );
+  const flaky = (failures: number) => {
+    const inner = fakeFetch([route]);
+    let left = failures;
+    return jest.fn(async (url: string, init: any) => {
+      if (left > 0) {
+        left -= 1;
+        throw new TypeError('Network request failed');
+      }
+      return inner(url, init);
+    });
+  };
+
+  it('retries a read after a dropped connection', async () => {
+    const doFetch = flaky(1);
+    const client = new McpClient({
+      url: 'https://mcp.test/mcp',
+      fetch: doFetch as any,
+    });
+    expect((await client.callTool('search', {q: 'x'})).text).toBe('ok');
+  });
+
+  it('gives a write one quick retry only', async () => {
+    const client = new McpClient({
+      url: 'https://mcp.test/mcp',
+      fetch: flaky(2) as any,
+    });
+    await expect(
+      client.callTool('send', {}, undefined, {write: true}),
+    ).rejects.toBeInstanceOf(McpError);
+    const again = new McpClient({
+      url: 'https://mcp.test/mcp',
+      fetch: flaky(1) as any,
+    });
+    expect(
+      (await again.callTool('send', {}, undefined, {write: true})).text,
+    ).toBe('ok');
+  });
+});

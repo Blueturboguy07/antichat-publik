@@ -74,6 +74,7 @@ export function asTalentEngine(tool: AntichatTool): TalentEngine {
         type: 'text',
         summary: result.content,
         ...(sources?.length ? {links: sources.map(source => source.url)} : {}),
+        ...(result.output?.endsTurn ? {endsRun: true} : {}),
       };
     },
   };

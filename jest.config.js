@@ -36,6 +36,10 @@ module.exports = {
   testPathIgnorePatterns: ['/node_modules/', '/e2e/', '<rootDir>/refs/'],
   modulePathIgnorePatterns: ['<rootDir>/refs/'],
   moduleNameMapper: {
+    // Tests run the release wiring (the stub); fakeConnectors tests import
+    // the fake directly.
+    '^antichat-fake-connectors$':
+      '<rootDir>/src/antichat/testing/fakeConnectors/stub.ts',
     '^react-native-paper$': '<rootDir>/node_modules/react-native-paper/src',
     '@react-native-async-storage/async-storage':
       '<rootDir>/__mocks__/external/@react-native-async-storage/async-storage.js',

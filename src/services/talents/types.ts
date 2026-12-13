@@ -17,7 +17,13 @@ export interface WebSearchResultItem {
  */
 export type TalentResult =
   | {type: 'html'; html: string; title?: string; summary: string}
-  | {type: 'text'; summary: string; links?: string[]}
+  | {
+      type: 'text';
+      summary: string;
+      links?: string[];
+      /** ANTICHAT: the result is a card for the user; the run ends here. */
+      endsRun?: boolean;
+    }
   | {
       type: 'search';
       query: string;

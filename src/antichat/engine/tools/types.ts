@@ -50,6 +50,8 @@ export interface ToolOutput {
   images?: ToolImage[];
   /** The tool failed; `text` says why in one line. */
   isError?: boolean;
+  /** The card is the answer: the turn ends after this call. */
+  endsTurn?: boolean;
 }
 
 export interface ToolContext {

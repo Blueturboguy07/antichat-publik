@@ -15,7 +15,13 @@ import {Icon, PressableScale, Text} from '../../primitives';
  * Under an answer: the web pages it drew on, as pills that open the page,
  * and the Connect card when the model needed an app that is not connected.
  */
-export function AnswerExtras({messageId}: {messageId: string}) {
+export function AnswerExtras({
+  messageId,
+  onConnected,
+}: {
+  messageId: string;
+  onConnected?: () => void;
+}) {
   const extras = useSyncExternalStore(subscribeTurnExtras, () =>
     turnExtrasFor(messageId),
   );
@@ -25,7 +31,11 @@ export function AnswerExtras({messageId}: {messageId: string}) {
   return (
     <View style={styles.wrap}>
       {extras.connect ? (
-        <ConnectCard messageId={messageId} card={extras.connect} />
+        <ConnectCard
+          messageId={messageId}
+          card={extras.connect}
+          onConnected={onConnected}
+        />
       ) : null}
       {extras.citations.length > 0 ? (
         <ScrollView
@@ -63,9 +73,11 @@ export function AnswerExtras({messageId}: {messageId: string}) {
 function ConnectCard({
   messageId,
   card,
+  onConnected,
 }: {
   messageId: string;
   card: {slug: string | null; name: string};
+  onConnected?: () => void;
 }) {
   const store = useConnectors();
   return (
@@ -77,6 +89,7 @@ function ConnectCard({
       onConnected={() => {
         store.dismissCard();
         clearConnectCard(messageId);
+        onConnected?.();
       }}
       onOpenConnectors={() => {
         store.dismissCard();

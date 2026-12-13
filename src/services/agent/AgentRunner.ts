@@ -3,6 +3,7 @@ import type {
   CompletionResult,
   CompletionStreamData,
 } from '../../utils/completionTypes';
+import type {ToolDefinition} from '../talents/types';
 import type {ChatMessage} from '../../utils/types';
 import type {AgentToolCall, AgentToolOutcome} from '../../utils/types';
 import {stopQuietly} from '../../utils/stopQuietly';
@@ -268,7 +269,12 @@ export async function* runAgent(
     messageId,
     maxTurns = DEFAULT_MAX_TURNS,
     signal,
+    watchStep,
+    moreTools,
   } = options;
+  // ANTICHAT: the offer can grow during the run (see moreTools).
+  let offeredTools = initialParams.tools as ToolDefinition[] | undefined;
+  const allowedNames = [...allowedTalentNames];
 
   yield {type: 'run_started', messageId};
 
@@ -294,6 +300,8 @@ export async function* runAgent(
   let messages = initialParams.messages;
   let turn = 0;
   let forceFinal = false;
+  // ANTICHAT: the forced final runs with thinking off after a cut step.
+  let thinkingOff = false;
   // Holds the engine's CompletionResult after each turn finishes.
   // Mutated from inside the streaming-bridge `.then` handler (the
   // `as CompletionResult | null` cast is a TS hint so that the
@@ -320,6 +328,9 @@ export async function* runAgent(
       // marker in step 0 and another in step 1 yields exactly two
       // `marker_seen` events because each iteration redeclares these.
       let accumulatedText = '';
+      let reasoningText = '';
+      let watchedDeltas = 0;
+      let cut: 'cut' | 'stop' | null = null;
       let markerSeenThisStep = false;
       // Per-step generation metrics (post-hoc display in chip / preview
       // footer). Counts streaming `token` events that carry tool_calls
@@ -331,8 +342,26 @@ export async function* runAgent(
       // Bridge engine streaming callback into the iterator.
       const queue = new EventQueue<AgentEvent>();
       const turnParams: ApiCompletionParams = isForcedFinal
-        ? {...initialParams, messages, tools: undefined}
-        : {...initialParams, messages};
+        ? {
+            ...initialParams,
+            messages,
+            tools: undefined,
+            ...(thinkingOff
+              ? ({
+                  enable_thinking: false,
+                  chat_template_kwargs: {
+                    ...((initialParams as {chat_template_kwargs?: object})
+                      .chat_template_kwargs ?? {}),
+                    enable_thinking: false,
+                  },
+                } as Partial<ApiCompletionParams>)
+              : {}),
+          }
+        : {
+            ...initialParams,
+            messages,
+            tools: offeredTools as ApiCompletionParams['tools'],
+          };
 
       // Track engine failure separately so we can fully await the
       // promise (no unhandled rejection) before yielding the
@@ -345,10 +374,23 @@ export async function* runAgent(
           // llama.rn's stopCompletion is non-blocking — native can keep
           // firing this callback for seconds after Stop. Drop the chunk
           // so the consumer pipeline doesn't churn during wind-down.
-          if (signal?.aborted) {
+          if (signal?.aborted || cut) {
             return;
           }
           const delta = projectStreamChunk(data);
+          if (watchStep && (delta.content || delta.reasoningContent)) {
+            reasoningText += delta.reasoningContent ?? '';
+            watchedDeltas += 1;
+            if (watchedDeltas % 24 === 0) {
+              cut = watchStep({
+                content: accumulatedText + (delta.content ?? ''),
+                reasoning: reasoningText,
+              });
+              if (cut) {
+                stopEngine();
+              }
+            }
+          }
           if (
             delta.content ||
             delta.reasoningContent ||
@@ -433,9 +475,10 @@ export async function* runAgent(
         !isForcedFinal &&
         rawToolCalls.length === 0 &&
         stepContent &&
-        Array.isArray(turnParams.tools) && turnParams.tools.length > 0
+        Array.isArray(turnParams.tools) &&
+        turnParams.tools.length > 0
       ) {
-        const parsed = parseToolCallsFromText(stepContent, allowedTalentNames);
+        const parsed = parseToolCallsFromText(stepContent, allowedNames);
         if (parsed.calls.length > 0) {
           rawToolCalls = parsed.calls.map(tc => ({
             id: tc.id,
@@ -466,6 +509,19 @@ export async function* runAgent(
               },
             }))
           : callsWithoutMetrics;
+
+      if (cut) {
+        // ANTICHAT: whatever the cut step began (calls included) is dropped;
+        // one closing answer follows, thinking off, no tools.
+        yield {type: 'step_finished', turn, toolCalls: undefined};
+        if (cut === 'stop' || isForcedFinal || signal?.aborted) {
+          break;
+        }
+        forceFinal = true;
+        thinkingOff = true;
+        turn += 1;
+        continue;
+      }
 
       yield {type: 'step_finished', turn, toolCalls: calls};
 
@@ -511,7 +567,7 @@ export async function* runAgent(
           const slot = slots[next];
           const pending = executeOne(
             calls[next],
-            allowedTalentNames,
+            allowedNames,
             talentLookup,
             toolSignal,
           );
@@ -536,6 +592,15 @@ export async function* runAgent(
         break;
       }
 
+      // ANTICHAT: a card for the user (connect an app) answers the turn.
+      if (
+        outcomes.some(
+          outcome => outcome.result.type === 'text' && outcome.result.endsRun,
+        )
+      ) {
+        break;
+      }
+
       // Use `content` (parsed natural-language preamble), NOT `text`
       // (raw streamed bytes). For tool-calling turns `text` includes
       // the model's tool-call markers and the full arguments JSON
@@ -555,6 +620,17 @@ export async function* runAgent(
         finishedResult.reasoning_content,
       );
       turn += 1;
+
+      if (moreTools) {
+        const offered = (offeredTools ?? []).map(tool => tool.function.name);
+        const added = moreTools(offered).filter(
+          tool => !offered.includes(tool.function.name),
+        );
+        if (added.length > 0) {
+          offeredTools = [...(offeredTools ?? []), ...added];
+          added.forEach(tool => allowedNames.push(tool.function.name));
+        }
+      }
 
       if (turn >= maxTurns) {
         // Cap reached mid tool-request: run one closing no-tools completion so

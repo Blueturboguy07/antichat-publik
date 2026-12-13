@@ -105,6 +105,7 @@ export function createConnectAppTool(store: ConnectorsStore): AntichatTool {
       if (!name) {
         return {isError: true, text: 'Say which app to connect.'};
       }
+      await store.ensureDirectory(name);
       const card = store.showCard(name);
       if (!card) {
         return {
@@ -122,6 +123,8 @@ export function createConnectAppTool(store: ConnectorsStore): AntichatTool {
         // Not in M8's `RichCard` union yet: the chat UI draws it with
         // `ui/connectors/ConnectAppCard` once it knows the type.
         card: data as unknown as ToolOutput['card'],
+        // The card speaks for itself; text after it only contradicts it.
+        endsTurn: true,
       };
     },
   };
@@ -310,6 +313,7 @@ export function createComposioTools(
           COMPOSIO_EXECUTE,
           executeArguments(calls),
           context.signal,
+          {write: calls.some(call => isWriteSlug(call.slug, hints))},
         );
         return {
           text: condenseExecuteResult(result.text),
@@ -382,7 +386,7 @@ export function createServerTools(
         try {
           const result = await store
             .clientFor(server)
-            .callTool(info.name, args, context.signal);
+            .callTool(info.name, args, context.signal, {write});
           return {text: result.text, isError: result.isError, untrusted: true};
         } catch (error) {
           if (error instanceof McpError && error.code === 'unauthorized') {
