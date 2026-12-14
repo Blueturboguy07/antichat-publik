@@ -4,6 +4,14 @@
 //  - with no connection: the model on this phone, with a short note.
 // Errors from publik come back tagged (`publikErrorText`) so the chat can show
 // publik's own message and its one link.
+//
+// A cloud answer keeps going when the person switches apps: on iOS the app asks
+// for extra running time while the request is in flight. When iOS suspends it
+// anyway before anything was shown, the request is sent again once the app is
+// back, instead of an error. (The model on this phone stays foreground-only.)
+import {AppState} from 'react-native';
+
+import {keepRunningInBackground} from '../antichat/adapters/backgroundWork';
 import {RemoteHttpError} from '../utils/errors';
 import type {
   ApiCompletionParams,
@@ -24,7 +32,45 @@ export interface PublikEngineDeps {
   onOfflineFallback?: () => void;
   /** GET /wallet's top_up_url, read when publik answers 402. */
   topUpUrl?: () => Promise<string | null>;
+  /** App lifecycle; the default reads React Native's AppState. */
+  lifecycle?: Lifecycle;
 }
+
+/** What the engine needs to know about the app leaving the screen. */
+export interface Lifecycle {
+  /** Watch from now on; `away()` says whether the app left the screen since. */
+  watch(): {away(): boolean; stop(): void};
+  /** Resolves once the app is on screen. */
+  untilForeground(): Promise<void>;
+  /** Runs `work` with extra running time after the app leaves the screen. */
+  keepRunning<T>(work: () => Promise<T>): Promise<T>;
+}
+
+export const appLifecycle: Lifecycle = {
+  watch() {
+    let away = AppState.currentState === 'background';
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background') {
+        away = true;
+      }
+    });
+    return {away: () => away, stop: () => subscription.remove()};
+  },
+  untilForeground() {
+    if (AppState.currentState === 'active') {
+      return Promise.resolve();
+    }
+    return new Promise(resolve => {
+      const subscription = AppState.addEventListener('change', state => {
+        if (state === 'active') {
+          subscription.remove();
+          resolve();
+        }
+      });
+    });
+  },
+  keepRunning: work => keepRunningInBackground('publik-cloud-answer', work),
+};
 
 const OFFLINE_NO_LOCAL =
   'You’re offline, and publik’s cloud models need a connection. Pick a model on this phone in Manage models.';
@@ -92,6 +138,7 @@ export function cloudParams(params: ApiCompletionParams): ApiCompletionParams {
 
 export class PublikEngine implements CompletionEngine {
   private current: CompletionEngine | null = null;
+  private stopped = false;
 
   constructor(private readonly deps: PublikEngineDeps) {}
 
@@ -119,16 +166,48 @@ export class PublikEngine implements CompletionEngine {
       return local.completion(params, callback);
     }
     this.current = this.deps.remote;
+    this.stopped = false;
+    const lifecycle = this.deps.lifecycle ?? appLifecycle;
+    const watch = lifecycle.watch();
+    let shown = false;
+    const send = () =>
+      lifecycle.keepRunning(() =>
+        this.deps.remote.completion(cloudParams(params), data => {
+          shown = true;
+          callback?.(data);
+        }),
+      );
     try {
-      return await this.deps.remote.completion(cloudParams(params), callback);
+      try {
+        return await send();
+      } catch (error) {
+        // Cut off because the app left the screen, before anything showed:
+        // send it again once the person is back. Errors publik itself
+        // returned (a status) and Stop are not retried.
+        if (
+          this.stopped ||
+          shown ||
+          !watch.away() ||
+          error instanceof RemoteHttpError
+        ) {
+          throw error;
+        }
+        await lifecycle.untilForeground();
+        if (this.stopped) {
+          throw error;
+        }
+        return await send();
+      }
     } catch (error) {
       throw await this.tag(error);
     } finally {
+      watch.stop();
       this.current = null;
     }
   }
 
   async stopCompletion(): Promise<void> {
+    this.stopped = true;
     await this.current?.stopCompletion();
   }
 

@@ -166,3 +166,94 @@ describe('PublikEngine', () => {
     await running;
   });
 });
+
+describe('cloud answer while the app is away', () => {
+  function lifecycle(away: boolean) {
+    let back: () => void = () => undefined;
+    const life = {
+      kept: 0,
+      watch: () => ({away: () => away, stop: () => undefined}),
+      untilForeground: jest.fn(
+        () => new Promise<void>(resolve => (back = resolve)),
+      ),
+      keepRunning: async <T>(work: () => Promise<T>) => {
+        life.kept += 1;
+        return work();
+      },
+      comeBack: () => back(),
+    };
+    return life;
+  }
+
+  function engineWith(life: ReturnType<typeof lifecycle>) {
+    const {remote, local} = engines();
+    const engine = new PublikEngine({
+      remote,
+      local: () => local,
+      localReason: () => null,
+      lifecycle: life,
+    });
+    return {engine, remote};
+  }
+
+  it('asks for background time for every cloud request', async () => {
+    const life = lifecycle(false);
+    const {engine} = engineWith(life);
+    await engine.completion({messages: []} as any);
+    expect(life.kept).toBe(1);
+  });
+
+  it('sends again once back when cut off before anything showed', async () => {
+    const life = lifecycle(true);
+    const {engine, remote} = engineWith(life);
+    remote.completion.mockRejectedValueOnce(new Error('Network error'));
+    const result = engine.completion({messages: []} as any);
+    await new Promise(r => setTimeout(r, 0));
+    expect(remote.completion).toHaveBeenCalledTimes(1);
+    life.comeBack();
+    await expect(result).resolves.toEqual(answer('cloud'));
+    expect(remote.completion).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not resend when the app never left', async () => {
+    const life = lifecycle(false);
+    const {engine, remote} = engineWith(life);
+    remote.completion.mockRejectedValueOnce(new Error('Network error'));
+    await expect(engine.completion({messages: []} as any)).rejects.toThrow(
+      'Network error',
+    );
+    expect(remote.completion).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not resend once part of the answer showed', async () => {
+    const life = lifecycle(true);
+    const {engine, remote} = engineWith(life);
+    remote.completion.mockImplementationOnce(async (_p: any, cb?: any) => {
+      cb?.({token: 'Hel'});
+      throw new Error('Network error');
+    });
+    await expect(
+      engine.completion({messages: []} as any, () => undefined),
+    ).rejects.toThrow('Network error');
+    expect(remote.completion).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not resend after Stop or a publik error', async () => {
+    const life = lifecycle(true);
+    const {engine, remote} = engineWith(life);
+    remote.completion.mockRejectedValueOnce(
+      new RemoteHttpError('HTTP 402', 402, 'No credit left.'),
+    );
+    await expect(engine.completion({messages: []} as any)).rejects.toThrow();
+    expect(remote.completion).toHaveBeenCalledTimes(1);
+
+    remote.completion.mockImplementationOnce(async () => {
+      await engine.stopCompletion();
+      throw new Error('Completion aborted');
+    });
+    await expect(engine.completion({messages: []} as any)).rejects.toThrow(
+      'Completion aborted',
+    );
+    expect(remote.completion).toHaveBeenCalledTimes(2);
+  });
+});
