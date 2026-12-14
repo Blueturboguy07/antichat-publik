@@ -96,10 +96,11 @@ android {
         applicationId "ai.antichat.app.publik" // publik edition: installs beside AntiChat
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 19
-        versionName "1.0.9"
+        versionCode 20
+        versionName "1.0.10"
         ndk {
-            abiFilters "arm64-v8a", "x86_64"
+            // The chips asked for (release builds: arm64 only, about 30 MB smaller).
+            abiFilters(*((findProperty("reactNativeArchitectures") ?: "arm64-v8a,x86_64").toString().split(",")))
         }
     }
     externalNativeBuild {

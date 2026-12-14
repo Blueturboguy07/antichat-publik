@@ -38,6 +38,7 @@ export async function runSelfTestIfAsked(): Promise<void> {
     return;
   }
   diagEvent('selftest_start');
+  await updaterCheck();
   const coordinator = modelCoordinator();
   await coordinator.boot();
   coordinator.getStarted();
@@ -84,6 +85,58 @@ export async function runSelfTestIfAsked(): Promise<void> {
   await connectorCheck();
   await dictationCheck();
   diagEvent('selftest_done');
+}
+
+/**
+ * The Android updater on a real phone, short of the final system tap: as if
+ * an old version were installed, find the newest release on GitHub, download
+ * the APK, check it arrived whole and that Android can read it, and reach the
+ * hand-over to the installer.
+ */
+async function updaterCheck(): Promise<void> {
+  const {UpdaterStore, platformDeps} =
+    require('./updater/store') as typeof import('./updater/store');
+  const real = platformDeps();
+  if (!real.native) {
+    return;
+  }
+  const handedOver: string[] = [];
+  const store = new UpdaterStore({
+    ...real,
+    installedVersion: () => '1.0.0',
+    // A native module's methods do not survive a spread: call them through.
+    native: {
+      updatesDir: () => real.native!.updatesDir(),
+      apkInfo: path => real.native!.apkInfo?.(path) ?? Promise.resolve(null),
+      installApk: async path => {
+        handedOver.push(path);
+        return 'installer';
+      },
+    },
+  });
+  const started = Date.now();
+  try {
+    await store.check();
+    const found = store.available;
+    await store.update();
+    const info =
+      store.apkPath && real.native.apkInfo
+        ? await real.native.apkInfo(store.apkPath)
+        : null;
+    diagEvent('selftest_updater', {
+      pass: !!found && !store.failed && handedOver.length === 1 && !!info,
+      found: found?.version ?? null,
+      bytes: found?.size ?? 0,
+      apk: info,
+      error: store.error,
+      seconds: (Date.now() - started) / 1000,
+    });
+    if (store.apkPath) {
+      await real.remove(store.apkPath).catch(() => {});
+    }
+  } catch (error) {
+    diagEvent('selftest_updater', {pass: false, error: String(error)});
+  }
 }
 
 /**

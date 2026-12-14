@@ -75,7 +75,7 @@ export async function findUpdate(
     {headers: {Accept: 'application/vnd.github+json'}},
   );
   if (!answer.ok) {
-    return null;
+    throw new Error(`GitHub answered ${answer.status}`);
   }
   const releases = (await answer.json()) as Release[];
   return Array.isArray(releases) ? pickUpdate(releases, installed) : null;

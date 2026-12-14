@@ -147,6 +147,18 @@ class AntiChatNativeModule(reactContext: ReactApplicationContext) :
    * unknown apps" right yet, opens that setting for this app instead and
    * resolves "settings"; the user comes back and taps Update again.
    */
+  /** "package version" of a downloaded APK, or null when Android cannot read it (a cut-off file). */
+  @ReactMethod
+  fun apkInfo(path: String, promise: Promise) {
+    try {
+      @Suppress("DEPRECATION")
+      val info = reactApplicationContext.packageManager.getPackageArchiveInfo(path, 0)
+      promise.resolve(info?.let { "${it.packageName} ${it.versionName}" })
+    } catch (error: Throwable) {
+      promise.resolve(null)
+    }
+  }
+
   @ReactMethod
   fun installApk(path: String, promise: Promise) {
     try {

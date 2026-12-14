@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import {StyleSheet} from 'react-native-unistyles';
 
 import {LINKS} from '../../app/links';
+import {UpdateRow} from '../../app/updater/UpdateRow';
 import {useT} from '../../locales';
 import {Text} from '../primitives';
 import {licencePackages} from './about/packages';
@@ -39,6 +40,7 @@ export function AboutScreen() {
           title={t('settings.about_.version')}
           value={appVersion()}
         />
+        <UpdateRow />
         <Row
           testID="about-licences"
           title={t('settings.about_.licences')}
