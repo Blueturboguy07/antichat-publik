@@ -24,6 +24,12 @@ RCT_EXTERN_METHOD(hashFile:(NSString *)path
                   rejecter:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(applicationState:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(beginBackgroundWork:(NSString *)name
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(endBackgroundWork:(nonnull NSNumber *)id
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(memoryInfo:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(locationAuthorization:(RCTPromiseResolveBlock)resolve

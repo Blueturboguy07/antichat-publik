@@ -105,6 +105,37 @@ class AntiChatNativeModule: RCTEventEmitter {
     }
   }
 
+  /// Asks iOS for extra running time after the app leaves the screen (about
+  /// 30 s), so a network request in flight (a cloud answer) can finish. The
+  /// returned id goes back to endBackgroundWork. When iOS's time runs out the
+  /// task ends itself: the app is then suspended as usual, never killed.
+  @objc func beginBackgroundWork(_ name: String,
+                                 resolver resolve: @escaping RCTPromiseResolveBlock,
+                                 rejecter _: @escaping RCTPromiseRejectBlock) {
+    DispatchQueue.main.async {
+      var task: UIBackgroundTaskIdentifier = .invalid
+      task = UIApplication.shared.beginBackgroundTask(withName: name) {
+        if task != .invalid {
+          UIApplication.shared.endBackgroundTask(task)
+          task = .invalid
+        }
+      }
+      resolve(NSNumber(value: task.rawValue))
+    }
+  }
+
+  @objc func endBackgroundWork(_ id: NSNumber,
+                               resolver resolve: @escaping RCTPromiseResolveBlock,
+                               rejecter _: @escaping RCTPromiseRejectBlock) {
+    DispatchQueue.main.async {
+      let task = UIBackgroundTaskIdentifier(rawValue: id.intValue)
+      if task != .invalid {
+        UIApplication.shared.endBackgroundTask(task)
+      }
+      resolve(true)
+    }
+  }
+
   @objc func memoryInfo(_ resolve: @escaping RCTPromiseResolveBlock,
                         rejecter _: @escaping RCTPromiseRejectBlock) {
     resolve([

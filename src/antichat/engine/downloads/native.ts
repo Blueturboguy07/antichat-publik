@@ -50,6 +50,9 @@ interface AntiChatNativeModule {
   getDownloads?(): Promise<NativeDownloadInfo[]>;
   /** UIKit's own application state (see the Swift comment). */
   applicationState?(): Promise<'active' | 'inactive' | 'background'>;
+  /** Extra running time after leaving the screen (see the Swift comment). */
+  beginBackgroundWork?(name: string): Promise<number>;
+  endBackgroundWork?(id: number): Promise<boolean>;
   /** Android only: why recent runs ended, own log lines, the phone. */
   diagnostics?(): Promise<Record<string, unknown>>;
   /** Android only: the action of the intent that launched the app. */
