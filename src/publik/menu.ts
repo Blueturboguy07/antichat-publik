@@ -10,6 +10,8 @@ import {publikCloud, type PublikCloud} from './cloud';
 const CLOUD_PREFIX = 'publik:';
 const LOCAL = 'publik:local';
 const MODEL_PREFIX = 'model:';
+/** The chat TopBar's Unrestricted switch (`UNRESTRICTED_ITEM`): a mode of the phone's model. */
+const UNRESTRICTED = 'mode:unrestricted';
 const THINK = 'think';
 /** The chat TopBar's Instant/Think section. */
 const EFFORT = 'effort';
@@ -30,6 +32,21 @@ const MENU_CLOUD_MAX = 4;
  */
 export function withCloud(state: MenuState, cloud: PublikCloud): MenuState {
   const onSelect = (id: string) => {
+    if (id === UNRESTRICTED) {
+      // The switch is the phone's: a cloud model in use would go on
+      // answering (with its refusals) behind an "Unrestricted" tick. Picking
+      // it hands the chat back to the phone; already on there, it means
+      // "answer with it", not "turn it off".
+      const behindCloud = cloud.active;
+      const on = state.items.some(item =>
+        (item.children ?? []).some(c => c.id === UNRESTRICTED && c.checked),
+      );
+      cloud.deselect();
+      if (!(behindCloud && on)) {
+        state.onSelect(id);
+      }
+      return;
+    }
     if (id === LOCAL) {
       cloud.deselect();
       return;
@@ -49,7 +66,9 @@ export function withCloud(state: MenuState, cloud: PublikCloud): MenuState {
   const selected = cloud.active ? cloud.selected : null;
   const isPhone = (item: MenuItem) => item.id.startsWith(MODEL_PREFIX);
   const uncheck = (item: MenuItem): MenuItem =>
-    selected && isPhone(item) ? {...item, checked: false} : item;
+    selected && (isPhone(item) || item.id === UNRESTRICTED)
+      ? {...item, checked: false}
+      : item;
   // The phone's models are top-level items (ModelMenu) or one inline section
   // (the chat's TopBar); thinking is the phone model's, so it goes while a
   // cloud model answers.

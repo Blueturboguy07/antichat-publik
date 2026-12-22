@@ -215,6 +215,51 @@ describe('model menu', () => {
     mockCloud.isPrivate = true;
     expect(withCloud(base, mockCloud as any).title).toBe('AntiChat');
   });
+
+  // publik report f4d8ed27: the Unrestricted switch is the phone's model; with
+  // a cloud model in use it must hand the chat back to the phone.
+  const withSwitch = (on: boolean) => ({
+    ...topBar,
+    onSelect: jest.fn(),
+    items: [
+      {
+        id: 'mode',
+        title: '',
+        inline: true,
+        children: [{id: 'mode:unrestricted', title: 'Unrestricted', checked: on}],
+      },
+      {id: 'manage', title: 'Manage models'},
+    ],
+  });
+
+  it('Unrestricted behind a cloud model: unticked, and picking it goes back to the phone', () => {
+    mockCloud.selectedId = 'publik-fast';
+    const state = withSwitch(false);
+    const menu = withCloud(state, mockCloud as any);
+    const mode = menu.items.find(i => i.id === 'mode');
+    expect(mode?.children?.[0].checked).toBe(false);
+    menu.onSelect('mode:unrestricted');
+    expect(mockCloud.deselect).toHaveBeenCalled();
+    expect(state.onSelect).toHaveBeenCalledWith('mode:unrestricted');
+  });
+
+  it('Unrestricted already on for the phone: picking it behind a cloud model keeps it on', () => {
+    mockCloud.selectedId = 'publik-fast';
+    const state = withSwitch(true);
+    const menu = withCloud(state, mockCloud as any);
+    expect(menu.items.find(i => i.id === 'mode')?.children?.[0].checked).toBe(false);
+    menu.onSelect('mode:unrestricted');
+    expect(mockCloud.deselect).toHaveBeenCalled();
+    expect(state.onSelect).not.toHaveBeenCalled();
+  });
+
+  it('Unrestricted on the phone alone: the switch works as before', () => {
+    const state = withSwitch(true);
+    const menu = withCloud(state, mockCloud as any);
+    expect(menu.items.find(i => i.id === 'mode')?.children?.[0].checked).toBe(true);
+    menu.onSelect('mode:unrestricted');
+    expect(state.onSelect).toHaveBeenCalledWith('mode:unrestricted');
+  });
 });
 
 describe('publik errors in the chat', () => {
